@@ -1,40 +1,45 @@
-# 许可与第三方声明
+# License and third-party notices
 
-本项目整体以 **AGPL-3.0** 发布（见 LICENSE）。可以自由使用、修改、分发，
-包括商业分发；但分发时必须：
+This project is released under **AGPL-3.0** (see [LICENSE](LICENSE)). You may
+use, modify and redistribute it, including commercially, provided that you:
 
-1. 保留 LICENSE 与版权声明；
-2. 提供完整对应源码（或书面 offer）；
-3. 修改过的版本要标注改动；
-4. 不得附加额外限制。
+1. keep the license and copyright notices;
+2. provide the corresponding source (or a written offer);
+3. mark modified versions as modified;
+4. add no further restrictions.
 
-## 网络服务条款（AGPL 第 13 条）
+## Network clause (AGPL section 13)
 
-面板本身是网页服务。任何人把它**公开部署**给用户访问，就必须向这些用户
-提供对应源码（通常是在页脚放一个"源码"链接）。
+The panel is itself a network service. Anyone who deploys it for other people to
+use must offer those users the corresponding source — a footer link is enough,
+and the panel already shows one.
 
-## 上游项目与许可（2026-12-11 核实）
+## Upstream projects (licenses checked 2026-12-11)
 
-| 项目 | 仓库 | 许可 |
+| Project | Repository | License |
 |---|---|---|
 | GT5 Unofficial | github.com/GTNewHorizons/GT5-Unofficial | LGPL-3.0 |
 | Twist Space Technology | github.com/Nxer/Twist-Space-Technology-Mod | GPL-3.0 |
 | Programmable Hatches | github.com/reobf/Programmable-Hatches-Mod | MIT |
 | GT Steam Reborn | github.com/MIAOKATZE/GT-Steam-Reborn | AGPL-3.0 |
 | GT Not Leisure | github.com/GTNotLeisure/GT-Not-Leisure | GPL-3.0 |
-| UniMixins | 运行时依赖 | 见上游 |
+| UniMixins | runtime dependency | see upstream |
 
-LGPL-3.0 / GPL-3.0 / AGPL-3.0 之间可以合并为 AGPL-3.0 作品；
-MIT 兼容。因此本仓库把代码与这些项目的贴图一起按 AGPL-3.0 分发是合规的，
-前提是保留上述归属并公开源码。
+LGPL-3.0, GPL-3.0 and AGPL-3.0 works can be combined into an AGPL-3.0 work, and
+MIT is compatible, so releasing this project under AGPL-3.0 together with those
+projects' textures is compliant as long as attribution is kept and the source is
+published.
 
-## 贴图来源
+## Textures
 
-`src/assets/gtnhdash/machines`、`machines/meta`、`machines/class`、`pack`
-中的图片来自上述模组（及社区 wiki 渲染图），随本项目按 AGPL-3.0 一并提供；
-它们同时仍受各自原始项目的署名要求约束。
+The texture pack (`gtnhdash-textures-*.jar`, containing machine icons extracted
+from the mods above) is **not part of this repository or its releases**. It is
+kept for personal use only.
 
-## 不包含
+The panel reads textures directly from the installed mods at runtime, so a build
+from this repository works without any bundled artwork.
 
-Minecraft、Forge 的代码与素材均未打包。音效 `InterruptOne.ogg` 取自 IC2，
-仅作本地使用示例。
+## Not included
+
+No Minecraft, Forge or GregTech code is bundled. The example alert sound
+(`InterruptOne.ogg`) comes from IC2 and is not distributed here.
