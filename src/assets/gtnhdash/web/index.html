@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>GTNH 远程面板</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<aside>
+  <div class="brand">
+    <img class="brand-mark" src="/logo.png" alt="GTNH">
+    <div class="brand-text">
+      <b>GTNH DASH</b>
+      <span>REMOTE CONTROL</span>
+    </div>
+  </div>
+  <nav id="nav"></nav>
+  <div class="side-foot">
+    <div class="row"><span>版本</span><b id="foot-version">-</b></div>
+        <div class="row"><span>许可</span><b>AGPL-3.0</b></div>
+        <div class="row"><span>源码</span><a href="https://github.com/TinyStar0v0/GTNH-Dash" target="_blank" rel="noopener">GitHub</a></div>
+    <div class="row"><span>数据源</span><b id="foot-source">-</b></div>
+    <div class="row"><span>刷新</span><b id="foot-rev">-</b></div>
+  </div>
+</aside>
+
+<main>
+  <header>
+    <h1 id="page-title">总览</h1>
+    <span class="sub" id="page-sub"></span>
+    <span class="spacer"></span>
+    <div class="conn"><span class="dot" id="conn-dot"></span><span id="conn-text">未连接</span></div>
+    <button class="btn sm ghost" id="btn-refresh" title="立即刷新">刷新</button>
+  </header>
+  <div class="content" id="view"></div>
+</main>
+
+<div class="toast" id="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>

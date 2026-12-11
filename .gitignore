@@ -10,7 +10,7 @@ gtnhdash-*.jar
 src/assets/gtnhdash/machines/
 src/assets/gtnhdash/casing/
 src/assets/gtnhdash/pack/
-assets/
+/assets/
 docs/shots/
 docs/render-samples/
 docs/meta-icons/
