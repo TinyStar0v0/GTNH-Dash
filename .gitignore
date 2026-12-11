@@ -1,0 +1,17 @@
+# build output
+/out/
+/stage/
+/stage-tex/
+*.class
+build-manifest.mf
+gtnhdash-*.jar
+
+# third-party textures are NOT published (see NOTICE.md)
+src/assets/gtnhdash/machines/
+src/assets/gtnhdash/casing/
+src/assets/gtnhdash/pack/
+assets/
+docs/shots/
+docs/render-samples/
+docs/meta-icons/
+config/

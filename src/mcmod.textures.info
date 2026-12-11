@@ -1,0 +1,13 @@
+﻿{
+  "modListVersion": 2,
+  "modList": [
+    {
+      "modid": "gtnhdash.textures",
+      "name": "GTNH Dash Textures",
+      "description": "Machine icons for GTNH Dashboard. Optional: install next to gtnhdash.jar.",
+      "version": "1.0.0",
+      "mcversion": "1.7.10",
+      "authorList": ["GTNH Dashboard"]
+    }
+  ]
+}

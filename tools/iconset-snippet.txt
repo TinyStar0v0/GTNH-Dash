@@ -1,0 +1,56 @@
+    /** Splits a class or display name into icon candidate keys, dropping generic prefixes. */
+    private static java.util.List<String> iconCandidates(String raw) {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        if (raw == null || raw.isEmpty()) return out;
+        StringBuilder spaced = new StringBuilder();
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (Character.isUpperCase(c) && i > 0 && Character.isLowerCase(raw.charAt(i - 1))) spaced.append(' ');
+            if (c == '_' || c == '-' || c == '.') {
+                spaced.append(' ');
+                continue;
+            }
+            spaced.append(c);
+        }
+        java.util.List<String> tokens = new java.util.ArrayList<String>();
+        for (String part : spaced.toString()
+            .trim()
+            .split("\\s+")) {
+            String up = part.toUpperCase();
+            if (up.isEmpty()) continue;
+            if (up.equals("MTE") || up.equals("MTE_MULTI") || up.equals("BASE") || up.equals("GT") || up.equals("META")
+                || up.equals("TILE") || up.equals("ENTITY") || up.equals("LARGE") || up.equals("MULTI")
+                || up.equals("BASIC") || up.equals("HIGH") || up.equals("PRESSURE")) {
+                continue;
+            }
+            tokens.add(up);
+        }
+        for (int start = 0; start < tokens.size(); start++) {
+            StringBuilder key = new StringBuilder();
+            for (int i = start; i < tokens.size(); i++) {
+                if (key.length() > 0) key.append('_');
+                key.append(tokens.get(i));
+            }
+            out.add(key.toString());
+        }
+        return out;
+    }
+
+    /** Tries every plausible iconset path for a machine, across GT and the known GTNH addons. */
+    private static byte[] iconsetFor(String machine, String machineName) {
+        String[] mods = { "gregtech", "gtnhcommunitymod", "gtpp", "gtplusplus", "bartworks", "goodgenerator", "tectech",
+            "gtnl", "gtsteamreborn", "gtnhextlib" };
+        String[] dirs = { "iconsets", "iconSets" };
+        java.util.List<String> keys = new java.util.ArrayList<String>();
+        keys.addAll(iconCandidates(machine));
+        keys.addAll(iconCandidates(machineName));
+        for (String mod : mods) {
+            for (String dir : dirs) {
+                for (String key : keys) {
+                    byte[] bytes = readResource("/assets/" + mod + "/textures/blocks/" + dir + "/OVERLAY_FRONT_" + key + ".png");
+                    if (bytes != null) return bytes;
+                }
+            }
+        }
+        return null;
+    }

@@ -1,0 +1,22 @@
+            byName = readResource("/assets/gregtech/textures/blocks/iconsets/" + upper + ".png");
+            if (byName != null) return byName;
+            // Addon machines (Twist Space Technology, GTNL, GT Steam Reborn, ...) keep their
+            // sprites inside their own jar, so try the owning mod's assets by the same naming rules.
+            String ownerMod = "gregtech";
+            int splitAt = id == null ? -1 : id.indexOf(":");
+            if (splitAt > 0) ownerMod = id.substring(0, splitAt);
+            if (!"gregtech".equals(ownerMod) && !"minecraft".equals(ownerMod)) {
+                String lower = snake(machineName, false);
+                byName = readResource(
+                    "/assets/" + ownerMod + "/textures/blocks/iconsets/OVERLAY_FRONT_" + upper + ".png");
+                if (byName != null) return byName;
+                byName = readResource("/assets/" + ownerMod + "/textures/blocks/" + lower + "/OVERLAY_FRONT.png");
+                if (byName != null) return byName;
+                byName = readResource("/assets/" + ownerMod + "/textures/blocks/OVERLAY_FRONT_" + upper + ".png");
+                if (byName != null) return byName;
+                byName = readResource("/assets/" + ownerMod + "/textures/blocks/" + lower + ".png");
+                if (byName != null) return byName;
+                byName = readResource("/assets/" + ownerMod + "/textures/blocks/iconsets/" + upper + ".png");
+                if (byName != null) return byName;
+            }
+        }

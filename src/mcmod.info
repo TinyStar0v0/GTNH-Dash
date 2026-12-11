@@ -1,0 +1,21 @@
+{
+	"modListVersion": 2,
+	"modList": [{
+		"modid": "gtnhdash",
+		"name": "GTNH Remote Dashboard",
+		"description": "Read-only-by-default web dashboard for the GTNH wireless EU network: machines, progress, power, players and inventories. Optional GTSWN integration.",
+		"version": "1.0.0",
+		"mcversion": "1.7.10",
+		"url": "",
+		"updateUrl": "",
+		"authorList": ["gtnhdash"],
+		"credits": "AGPL-3.0. Bundled textures from GT5U (LGPL-3.0), GT++/TST/GTNL (GPL-3.0), GTSR (AGPL-3.0). See NOTICE.md.",
+		"logoFile": "",
+		"screenshots": [],
+		"parent": "",
+		"requiredMods": ["gregtech"],
+		"dependencies": ["gregtech"],
+		"dependants": [],
+		"useDependencyInformation": false
+	}]
+}
