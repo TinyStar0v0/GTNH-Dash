@@ -580,6 +580,21 @@ public final class WebServer {
                 }
             }
         } catch (Throwable ignored) {}
+        // bundled class icons and the shared bronze shell are finished 256x256 renders
+        try {
+            String fin = stringParam(ex, "machine");
+            if (fin != null && !fin.isEmpty()) {
+                byte[] finishedIcon = readResource("/assets/gtnhdash/machines/" + fin + ".png");
+                if (finishedIcon == null && fin.toLowerCase().contains("bronze")
+                        && "single".equals(stringParam(ex, "mk"))) {
+                    finishedIcon = readResource("/assets/gtnhdash/machines/_bronze.png");
+                }
+                if (finishedIcon != null) {
+                    send(ex, 200, "image/png", finishedIcon, true);
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {}
         String item = stringParam(ex, "item");
         if (item == null || item.isEmpty() || item.length() > 128) {
             send(ex, 404, "text/plain; charset=utf-8", "no icon".getBytes(UTF8), false);
@@ -759,11 +774,6 @@ public final class WebServer {
             // 0a) icons exported from a running client and bundled into the jar
             byte[] bundled = readResource("/assets/gtnhdash/machines/" + machine + ".png");
             if (bundled != null) return bundled;
-            // every bronze steam machine shares one shell image
-            if (machine.toLowerCase().contains("bronze")) {
-                byte[] bronze = readResource("/assets/gtnhdash/machines/_bronze.png");
-                if (bronze != null) return bronze;
-            }
             // 0b) static map generated from GregTech's own iconset names
             byte[] byClass = iconsetFor(machine, machineName);
             if (byClass != null) return byClass;

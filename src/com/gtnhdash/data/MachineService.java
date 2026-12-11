@@ -30,6 +30,14 @@ public final class MachineService {
 
     private MachineService() {}
 
+    /** "—", "-", "?" and other junk that some lang entries contain. */
+    private static boolean isPlaceholder(String s) {
+        if (s == null) return true;
+        String v = s.trim();
+        if (v.isEmpty() || v.length() <= 1) return true;
+        return v.matches("[\\-\u2014\u2013_?]+");
+    }
+
     public static List<MachineView> scan(MinecraftServer server, int limit) {
         List<MachineView> out = new ArrayList<MachineView>();
         World[] worlds = Mc.worlds(server);
@@ -123,8 +131,9 @@ public final class MachineService {
             key = mte.getLocalNameKey();
         } catch (Throwable ignored) {}
         v.nameZh = Lang.zh(key);
-        if (v.nameZh == null) v.nameZh = Lang.byEnglish(v.iconName);
-        if (v.nameZh == null) v.nameZh = v.name;
+        if (isPlaceholder(v.nameZh)) v.nameZh = Lang.byEnglish(v.iconName);
+        if (isPlaceholder(v.nameZh)) v.nameZh = v.name;
+        if (isPlaceholder(v.nameZh)) v.nameZh = v.name;
         UUID owner = gt.getOwnerUuid();
         v.owner = owner == null ? "" : owner.toString();
         v.ownerName = gt.getOwnerName() == null ? "" : gt.getOwnerName();
