@@ -11,7 +11,7 @@ use, modify and redistribute it, including commercially, provided that you:
 ## Network clause (AGPL section 13)
 
 The panel is itself a network service. Anyone who deploys it for other people to
-use must offer those users the corresponding source — a footer link is enough,
+use must offer those users the corresponding source - a footer link is enough,
 and the panel already shows one.
 
 ## Upstream projects (licenses checked 2026-12-11)
