@@ -67,10 +67,10 @@ config/gtnhdash-icons/              drop-in icon overrides
 
 Three ways to reach the panel:
 
-1. **Loopback** (default) 鈥?`127.0.0.1:8777`, no login needed on the same machine.
-2. **LAN / reverse proxy** 鈥?set `bindAddress=0.0.0.0`, keep `security.password`
+1. **Loopback** (default): `127.0.0.1:8777`, no login needed on the same machine.
+2. **LAN / reverse proxy**: set `bindAddress=0.0.0.0`, keep `security.password`
    set and put TLS in front if the panel is exposed to the internet.
-3. **Game port multiplexing** 鈥?`mux.netty=true` sniffs the first bytes on
+3. **Game port multiplexing**: `mux.netty=true` sniffs the first bytes on
    Minecraft's own listening port: HTTP requests are relayed to the panel,
    everything else is passed through untouched. No extra port, no
    `server.properties` change. Useful on hosts that only forward the game port.
@@ -124,12 +124,12 @@ See `docs/API.md` for details.
 
 ## License
 
-**AGPL-3.0** 鈥?see [LICENSE](LICENSE). You may use, modify and redistribute this
+**AGPL-3.0**: see [LICENSE](LICENSE). You may use, modify and redistribute this
 project, including commercially, provided you keep the notices, ship the
 corresponding source and do not add restrictions.
 
 Because the panel is a network service, AGPL section 13 applies: if you deploy
-it for others to use, offer them the source (a footer link is enough 鈥?the panel
+it for others to use, offer them the source (a footer link is enough; the panel
 already shows one).
 
 Third-party textures are distributed under the same AGPL-3.0 work where their
@@ -138,10 +138,10 @@ table.
 
 ## Acknowledgements
 
-- **GTNH team** 鈥?GT5 Unofficial, GT++ (now maintained by the GTNH team)
-- **Nxer** 鈥?Twist Space Technology
-- **reobf** 鈥?Programmable Hatches
-- **MIAOKATZE** 鈥?GT Steam Reborn
-- **GTNotLeisure team** 鈥?GT Not Leisure
-- **UniMixins** 鈥?mixin loading support
-- GTNH wiki and community 鈥?machine artwork references
+- **GTNH team**: GT5 Unofficial, GT++ (now maintained by the GTNH team)
+- **Nxer**: Twist Space Technology
+- **reobf**: Programmable Hatches
+- **MIAOKATZE**: GT Steam Reborn
+- **GTNotLeisure team**: GT Not Leisure
+- **UniMixins**: mixin loading support
+- GTNH wiki and community: machine artwork references
