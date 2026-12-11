@@ -67,7 +67,7 @@ config/gtnhdash-icons/              drop-in icon overrides
 
 Three ways to reach the panel:
 
-1. **Loopback** (default): `127.0.0.1:8777`, no login needed on the same machine.
+1. **Loopback** (default): 127.0.0.1:8777, no login needed on the same machine.
 2. **LAN / reverse proxy**: set `bindAddress=0.0.0.0`, keep `security.password`
    set and put TLS in front if the panel is exposed to the internet.
 3. **Game port multiplexing**: `mux.netty=true` sniffs the first bytes on
