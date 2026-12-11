@@ -4,7 +4,7 @@ A web dashboard for **GT New Horizons** (Minecraft 1.7.10) that runs inside the
 game server and exposes machines, power, players and inventories through a
 browser UI.
 
-The panel is an embedded HTTP server (`com.sun.net.httpserver`), so there is no
+The panel is an embedded HTTP server (com.sun.net.httpserver), so there is no
 separate process, no external database and no client mod requirement.
 
 ## Features
@@ -34,7 +34,7 @@ separate process, no external database and no client mod requirement.
    - Single player: client only (the integrated server hosts the panel).
    - Dedicated server: server only; clients do not need the mod.
 2. Start the game/server once to generate `config/gtnhdash.cfg`.
-3. Open `http://127.0.0.1:8777/`.
+3. Open `http://127.0.0.1:Game Port/`.
 
 The optional texture pack `gtnhdash-textures-1.0.0.jar` is **not distributed
 here** (see [NOTICE.md](NOTICE.md)). Without it the panel renders machine icons
@@ -83,44 +83,6 @@ Three ways to reach the panel:
   (CSRF protection).
 - `security.allowControl=false` makes the panel read-only.
 - The panel binds to loopback by default; exposing it publicly is opt-in.
-
-## Icons
-
-Icon resolution order:
-
-1. `config/gtnhdash-icons/<meta>.png`
-2. `config/gtnhdash-icons/meta/<meta>.png`
-3. `config/gtnhdash-icons/<row>.png` (row of `docs/icon-index.csv`)
-4. `config/gtnhdash-icons/<class>.png` and `<class>_<meta>.png`
-5. `config/gtnhdash-icons/en/<English name>.png`
-6. `config/gtnhdash-icons/zh/<Chinese name>.png`
-7. `<class>.png` bundled in the jar, bronze casing, Chinese/English name tables
-8. textures inside the installed mods (`OVERLAY_FRONT_*`, `<class>_OFF.png`, ...)
-9. tier casing rendered as an isometric cube
-
-Files under `config/gtnhdash-icons/` always win and need no rebuild.
-
-## Building
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\build.ps1 -Install
-```
-
-`build.ps1` requires a JDK 8+ (`-JdkHome`) and a source of Minecraft/Forge
-classes (`-Tools`, defaults to `.\libs` then `..\scterm\tools`).
-
-The jar is produced as `gtnhdash-1.0.0.jar`. The repository intentionally does
-not contain third-party textures; builds made from a clean clone ship without
-the icon library.
-
-## HTTP API
-
-`/api/session`, `/api/login`, `/api/logout`, `/api/state`, `/api/health`,
-`/api/machines/control`, `/api/machines/meta`, `/api/catalog`, `/api/machine`,
-`/api/ui`, `/api/ui/background`, `/api/tiers`, `/api/network`,
-`/api/network/activate`, `/api/alerts`, `/api/net`.
-
-See `docs/API.md` for details.
 
 ## License
 
