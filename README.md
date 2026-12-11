@@ -46,13 +46,13 @@ from the textures that are already inside the installed mods.
 
 | Section | Keys |
 |---|---|
-| `web` | `enabled`, `bindAddress`, `port`, `portAutoFallback`, `token`, `startInMainMenu` |
-| `security` | `password`, `allowIps`, `allowLoopback`, `allowControl`, `exposeInventories`, `sessionMinutes` |
-| `performance` | `scanIntervalTicks`, `machineLimit`, `historySampleTicks`, `historyPoints` |
-| `machines` | `blacklist` (class-name substrings to hide), `langMods` (extra mod ids for translations) |
-| `mux` | `netty` (sniff HTTP on the game port), `enabled` / `listenPort` / `backendPort` (proxy mode) |
-| `alerts` | `webhook` |
-| `general` | `defaultOwnerName` |
+| `web` | enabled, bindAddress, port, portAutoFallback, token, startInMainMenu |
+| `security` | password, allowIps, allowLoopback, allowControl, exposeInventories, sessionMinutes |
+| `performance` | canIntervalTicks`, machineLimit, historySampleTicks, historyPoints |
+| `machines` | blacklist (class-name substrings to hide), langMods (extra mod ids for translations) |
+| `mux` | netty (sniff HTTP on the game port), enabled / listenPort / backendPort` (proxy mode) |
+| `alerts` | webhook |
+| `general` | defaultOwnerName |
 
 Other files created next to it:
 
