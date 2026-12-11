@@ -32,9 +32,11 @@ published.
 
 ## Textures
 
-The texture pack (`gtnhdash-textures-*.jar`, containing machine icons extracted
-from the mods above) is **not part of this repository or its releases**. It is
-kept for personal use only.
+The texture pack (`gtnhdash-textures-*.jar`) contains machine icons extracted
+from the mods above. It is not committed to the git repository (to keep the
+source tree free of third-party art) but is attached to the release and is
+distributed under AGPL-3.0 together with this project, with the attribution
+table above.
 
 The panel reads textures directly from the installed mods at runtime, so a build
 from this repository works without any bundled artwork.
