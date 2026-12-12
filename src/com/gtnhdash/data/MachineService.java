@@ -31,11 +31,46 @@ public final class MachineService {
     private MachineService() {}
 
     /** "—", "-", "?" and other junk that some lang entries contain. */
+    /** true when the string contains a CJK character (i.e. it is really Chinese). */
+    private static boolean hasCjk(String s) {
+        if (s == null) return false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= 0x4E00 && c <= 0x9FFF) return true;
+        }
+        return false;
+    }
+
     private static boolean isPlaceholder(String s) {
         if (s == null) return true;
         String v = s.trim();
         if (v.isEmpty() || v.length() <= 1) return true;
         return v.matches("[\\-\u2014\u2013_?]+");
+    }
+
+    private static final java.util.Map<String, String> MOD_CACHE = new java.util.HashMap<String, String>();
+    private static final java.util.Map<String, String[]> INFO_CACHE = new java.util.HashMap<String, String[]>();
+    private static final java.util.Map<String, Boolean> INFRA_CACHE = new java.util.HashMap<String, Boolean>();
+
+    /** Class level facts never change, so cache them: the CodeSource lookup alone costs a lot per scan. */
+    private static String cachedMod(IMetaTileEntity mte) {
+        String cls = mte.getClass().getName();
+        String v = MOD_CACHE.get(cls);
+        if (v == null) {
+            v = modTag(mte);
+            MOD_CACHE.put(cls, v);
+        }
+        return v;
+    }
+
+    private static boolean cachedInfrastructure(IMetaTileEntity mte) {
+        String cls = mte.getClass().getName();
+        Boolean v = INFRA_CACHE.get(cls);
+        if (v == null) {
+            v = Boolean.valueOf(isInfrastructure(mte));
+            INFRA_CACHE.put(cls, v);
+        }
+        return v.booleanValue();
     }
 
     public static List<MachineView> scan(MinecraftServer server, int limit) {
@@ -60,7 +95,7 @@ public final class MachineService {
                     continue;
                 }
                 if (!(imte instanceof MetaTileEntity)) continue;
-                if (isInfrastructure(imte)) continue;
+                if (cachedInfrastructure(imte)) continue;
                 try {
                     MachineView v = read(gt, te, world);
                     if (v != null) out.add(v);
@@ -130,10 +165,30 @@ public final class MachineService {
         try {
             key = mte.getLocalNameKey();
         } catch (Throwable ignored) {}
+        // the fallbacks below need these, so resolve them before the name
+        v.iconKey = mte.getClass().getSimpleName();
+        try {
+            v.iconMeta = gt.getMetaTileID();
+        } catch (Throwable ignored) {}
+        v.iconName = Lang.en(key);
+        String[] cached = INFO_CACHE.get(v.iconKey + "|" + v.iconMeta);
+        if (cached != null) {
+            v.nameZh = cached[0];
+            v.iconName = cached[1];
+            if (cached[2] != null && !cached[2].isEmpty()) v.name = cached[2];
+        } else {
         v.nameZh = Lang.zh(key);
-        if (isPlaceholder(v.nameZh)) v.nameZh = Lang.byEnglish(v.iconName);
-        if (isPlaceholder(v.nameZh)) v.nameZh = v.name;
-        if (isPlaceholder(v.nameZh)) v.nameZh = v.name;
+        if (!hasCjk(v.nameZh)) v.nameZh = NameIndex.zh(v.iconKey, v.iconMeta);
+        if (!hasCjk(v.nameZh) && hasCjk(v.name)) v.nameZh = v.name;
+        if (!hasCjk(v.nameZh)) {
+            String probe = (v.iconName != null && !v.iconName.isEmpty()) ? v.iconName : v.name;
+            v.nameZh = Lang.byEnglish(probe);
+        }
+        if (!hasCjk(v.nameZh) && !isPlaceholder(v.name)) v.nameZh = v.name;
+        if (isPlaceholder(v.nameZh)) v.nameZh = v.iconName;
+        if (isPlaceholder(v.nameZh)) v.nameZh = v.iconKey;
+        INFO_CACHE.put(v.iconKey + "|" + v.iconMeta, new String[] { v.nameZh, v.iconName, v.name });
+        }
         UUID owner = gt.getOwnerUuid();
         v.owner = owner == null ? "" : owner.toString();
         v.ownerName = gt.getOwnerName() == null ? "" : gt.getOwnerName();
@@ -176,12 +231,14 @@ public final class MachineService {
             v.output = firstOutput(m.mOutputItems);
             v.voltage = m.maxEUInput();
             v.amps = m.maxAmperesIn();
+        } else {
+            fallbackProgress(mte, v);
         }
         v.tier = tierOf(v.voltage);
         // No EU input at all = steam (bronze machines, bricked blast furnace, steam multis).
         String lower = (v.name + " " + imte.getClass()
             .getSimpleName()).toLowerCase();
-        v.mod = modTag(imte);
+        v.mod = cachedMod(imte);
         try {
             if (gt instanceof gregtech.api.metatileentity.BaseMetaTileEntity) {
                 v.gen = ((gregtech.api.metatileentity.BaseMetaTileEntity) gt).getAverageElectricOutput();
@@ -245,11 +302,12 @@ public final class MachineService {
             .getSimpleName();
     }
 
-    private static String firstOutput(ItemStack[] items) {        if (items == null) return "";
+    private static String firstOutput(ItemStack[] items) {
+        if (items == null) return "";
         for (ItemStack s : items) {
             if (s != null && Mc.item(s) != null) {
                 try {
-                    return Mc.displayName(s) + " x" + Mc.count(s);
+                    return Lang.display(Mc.displayName(s)) + " x" + Mc.count(s);
                 } catch (Throwable ignored) {
                     return "";
                 }
@@ -304,4 +362,31 @@ public final class MachineService {
             return null;
         }
     }
+
+    /** Bricked blast furnace and friends extend MetaTileEntity directly; read their fields by name. */
+    private static void fallbackProgress(MetaTileEntity mte, MachineView v) {
+        try {
+            Object p1 = field(mte, "mProgresstime", "mProgressTime", "mCookTime");
+            Object p2 = field(mte, "mMaxProgresstime", "mMaxProgressTime", "mMaxCookTime");
+            if (p1 instanceof Number) v.progress = ((Number) p1).intValue();
+            if (p2 instanceof Number) v.total = ((Number) p2).intValue();
+            if (v.total > 0) v.kind = "multi";
+            Object out = field(mte, "mOutputItems");
+            if (out instanceof ItemStack[]) v.output = firstOutput((ItemStack[]) out);
+            Object eu = field(mte, "mEUt");
+            if (eu instanceof Number) v.euT = ((Number) eu).intValue();
+        } catch (Throwable ignored) {}
+    }
+
+    private static Object field(Object target, String... names) {
+        for (String n : names) {
+            try {
+                java.lang.reflect.Field f = target.getClass().getField(n);
+                return f.get(target);
+            } catch (Throwable ignored) {}
+        }
+        return null;
+    }
+
 }
+

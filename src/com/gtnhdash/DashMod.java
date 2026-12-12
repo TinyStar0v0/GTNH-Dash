@@ -30,7 +30,7 @@ public class DashMod {
 
     public static final String MODID = "gtnhdash";
     public static final String VERSION = "1.0.0";
-    public static final String BUILD = "2026-12-11b";
+    public static final String BUILD = "2026-12-13-d";
     public static final Logger LOG = LogManager.getLogger(MODID);
 
     @Mod.Instance(MODID)

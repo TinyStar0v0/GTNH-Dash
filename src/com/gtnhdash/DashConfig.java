@@ -18,9 +18,11 @@ public final class DashConfig {
     public int port = 8777;
     public String token = "";
     public boolean allowControl = true;
-    public int scanIntervalTicks = 40;
+    public int scanIntervalTicks = 100;
     public int machineLimit = 1500;
     public int historyPoints = 720;
+    /** AE pattern-provider scan work per server tick (higher = faster scan, more ms per tick). */
+    public int aeScanPerTick = 48;
     public int historySampleTicks = 100;
     public String defaultOwnerName = "";
     public boolean exposeInventories = true;
@@ -99,6 +101,13 @@ public final class DashConfig {
                 1200,
                 "Fallback EU sampling period in ticks when GTSWN history is unavailable.");
             c.historyPoints = cfg.getInt("historyPoints", "performance", 720, 60, 20000, "Fallback EU ring buffer size.");
+    c.aeScanPerTick = cfg.getInt(
+        "aeScanPerTick",
+        "performance",
+        48,
+        4,
+        500,
+        "AE pattern providers scanned per server tick (larger = faster scan, more ms per tick).");
             c.defaultOwnerName = cfg.getString(
                 "defaultOwnerName",
                 "general",
@@ -183,7 +192,8 @@ public final class DashConfig {
             cfg.get("web", "token", "").set(token);
             cfg.get("security", "allowControl", true).set(allowControl);
             cfg.get("security", "exposeInventories", true).set(exposeInventories);
-            cfg.get("performance", "scanIntervalTicks", 40).set(scanIntervalTicks);
+            cfg.get("performance", "scanIntervalTicks", 100).set(scanIntervalTicks);
+    cfg.get("performance", "aeScanPerTick", 48).set(aeScanPerTick);
             cfg.get("performance", "machineLimit", 1500).set(machineLimit);
             cfg.get("general", "defaultOwnerName", "").set(defaultOwnerName);
             cfg.get("web", "startInMainMenu", false).set(startInMainMenu);

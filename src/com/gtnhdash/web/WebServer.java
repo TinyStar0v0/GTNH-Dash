@@ -197,7 +197,7 @@ public final class WebServer {
         }
         ex.getResponseHeaders()
             .set("Cache-Control", "no-cache");
-        send(ex, 200, asset.type, asset.body, true);
+        send(ex, 200, asset.type, asset.body, false);
     }
 
     private void api(HttpExchange ex, String path, String method) throws IOException {
@@ -265,6 +265,27 @@ public final class WebServer {
                 }
             }, 4000L);
             sendJson(ex, Json.bytes(detail == null ? Json.obj().put("error", "timeout") : detail));
+            return;
+        }
+        if ("/api/selfcheck".equals(path)) {
+            Json.Obj o = Json.obj();
+            o.put("build", com.gtnhdash.DashMod.BUILD);
+            o.put("langEn2Zh", com.gtnhdash.data.Lang.sizeEn2Zh());
+            o.put("langKey2En", com.gtnhdash.data.Lang.sizeKey2En());
+            o.put("langZh", com.gtnhdash.data.Lang.sizeZh());
+            Json.Obj probe = Json.obj();
+            for (String s : new String[] { "Iron Ingot", "Steam", "Molten Steel", "Steam Compressor",
+                "Furnace Array", "GregTech Machine" }) {
+                String v = com.gtnhdash.data.Lang.display(s);
+                probe.put(s, v == null ? "" : v);
+            }
+            o.put("display", probe);
+            o.put("machines", state.machineCount());
+            sendJson(ex, Json.bytes(o));
+            return;
+        }
+        if (path.startsWith("/api/ae/")) {
+            ae(ex, path, method);
             return;
         }
         if ("/api/health".equals(path)) {
@@ -517,6 +538,18 @@ public final class WebServer {
                     return;
                 }
             }
+            // English-only environments: translate the English name, then reuse the Chinese-name library
+            String enToZhIcon = stringParam(ex, "name");
+            if (enToZhIcon != null && !enToZhIcon.isEmpty()) {
+                String mapped = com.gtnhdash.data.Lang.byEnglish(enToZhIcon);
+                if (mapped != null && !mapped.isEmpty()) {
+                    byte[] zhAlias = readResource("/assets/gtnhdash/machines/zh/" + mapped + ".png");
+                    if (zhAlias != null) {
+                        send(ex, 200, "image/png", zhAlias, true);
+                        return;
+                    }
+                }
+            }
             String enName = stringParam(ex, "name");
             if (enName != null && !enName.isEmpty()) {
                 byte[] enIcon = readResource("/assets/gtnhdash/machines/en/" + enName + ".png");
@@ -585,10 +618,6 @@ public final class WebServer {
             String fin = stringParam(ex, "machine");
             if (fin != null && !fin.isEmpty()) {
                 byte[] finishedIcon = readResource("/assets/gtnhdash/machines/" + fin + ".png");
-                if (finishedIcon == null && fin.toLowerCase().contains("bronze")
-                        && "single".equals(stringParam(ex, "mk"))) {
-                    finishedIcon = readResource("/assets/gtnhdash/machines/_bronze.png");
-                }
                 if (finishedIcon != null) {
                     send(ex, 200, "image/png", finishedIcon, true);
                     return;
@@ -1136,7 +1165,7 @@ public final class WebServer {
     private static void send(HttpExchange ex, int code, String type, byte[] body, boolean cache) throws IOException {
         Headers h = ex.getResponseHeaders();
         h.set("Content-Type", type);
-        h.set("Cache-Control", cache ? "public, max-age=60" : "no-store");
+        h.set("Cache-Control", "no-cache");
         if (code == 204 || body.length == 0) {
             ex.sendResponseHeaders(code, -1);
             return;
@@ -1216,4 +1245,193 @@ public final class WebServer {
             this.body = body;
         }
     }
+
+    /** AE2 network endpoints. All grid access happens on the server thread. */
+    private void ae(HttpExchange ex, String path, String method) throws IOException {
+        if (!com.gtnhdash.DashMod.config().allowControl && !path.equals("/api/ae/status")) {
+            // listing is always allowed, changing state is not
+            if (!path.equals("/api/ae/networks") || !"GET".equals(method)) {
+                sendJson(ex, Json.bytes(Json.obj().put("error", "read-only")));
+                return;
+            }
+        }
+        if ("/api/ae/networks".equals(path)) {
+            if ("GET".equals(method)) {
+                Json.Obj r = state.call(new java.util.concurrent.Callable<Json.Obj>() {
+
+                    @Override
+                    public Json.Obj call() {
+                        Json.Arr arr = Json.arr();
+                        for (com.gtnhdash.data.AeService.Net n : com.gtnhdash.data.AeService.list()) {
+                            arr.add(com.gtnhdash.data.AeService.status(n));
+                        }
+                        return Json.obj().put("networks", arr);
+                    }
+                }, 30000L);
+                if (r == null) r = Json.obj().put("error", "server-busy");
+                sendJson(ex, Json.bytes(r));
+                return;
+            }
+            final String label = stringParam(ex, "label");
+            final int dim = floorParam(ex, "dim");
+            final int x = floorParam(ex, "x");
+            final int y = floorParam(ex, "y");
+            final int z = floorParam(ex, "z");
+            Json.Obj r = state.call(new java.util.concurrent.Callable<Json.Obj>() {
+
+                @Override
+                public Json.Obj call() {
+                    try {
+                        return com.gtnhdash.data.AeService.add(label, dim, x, y, z);
+                    } catch (Throwable t) {
+                        System.out.println("[gtnhdash] ae add failed: " + t);
+                        return Json.obj().put("error", "add-failed: " + t);
+                    }
+                }
+            }, 30000L);
+            if (r == null) {
+                System.out.println("[gtnhdash] ae add: server-thread call returned null (tick stalled?)");
+                r = Json.obj().put("error", "server-busy");
+            }
+            sendJson(ex, Json.bytes(r));
+            return;
+        }
+        if ("/api/ae/remove".equals(path)) {
+            boolean ok = com.gtnhdash.data.AeService.remove(stringParam(ex, "id"));
+            sendJson(ex, Json.bytes(Json.obj().put("ok", ok)));
+            return;
+        }
+        if ("/api/ae/detail".equals(path)) {
+            final String id = stringParam(ex, "id");
+            Json.Obj r = state.call(new java.util.concurrent.Callable<Json.Obj>() {
+
+                @Override
+                public Json.Obj call() {
+                    com.gtnhdash.data.AeService.Net n = com.gtnhdash.data.AeService.byId(id);
+                    return n == null ? Json.obj().put("error", "unknown-network") : com.gtnhdash.data.AeService.detail(n);
+                }
+            }, 30000L);
+            if (r == null) r = Json.obj().put("error", "server-busy");
+            sendJson(ex, Json.bytes(r));
+            return;
+        }
+
+        if ("/api/ae/providers".equals(path)) {
+            final String id = stringParam(ex, "id");
+            final String q = stringParam(ex, "q");
+            Json.Obj r = state.call(new java.util.concurrent.Callable<Json.Obj>() {
+
+                @Override
+                public Json.Obj call() {
+                    com.gtnhdash.data.AeService.Net n = com.gtnhdash.data.AeService.byId(id);
+                    return n == null ? Json.obj().put("error", "unknown-network")
+                        : com.gtnhdash.data.AeService.providers(n, q, "1".equals(stringParam(ex, "refresh")));
+                }
+            }, 30000L);
+            if (r == null) r = Json.obj().put("error", "server-busy");
+            sendJson(ex, Json.bytes(r));
+            return;
+        }
+        if ("/api/ae/planpoll".equals(path) || "/api/ae/orderpoll".equals(path)) {
+            final String id = stringParam(ex, "id");
+            final String token = stringParam(ex, "token");
+            final boolean order = "/api/ae/orderpoll".equals(path);
+            Json.Obj r = state.call(new java.util.concurrent.Callable<Json.Obj>() {
+
+                @Override
+                public Json.Obj call() {
+                    com.gtnhdash.data.AeService.Net n = com.gtnhdash.data.AeService.byId(id);
+                    if (n == null) return Json.obj().put("error", "unknown-network");
+                    try {
+                        return order ? com.gtnhdash.data.AeService.orderPoll(n, token)
+                            : com.gtnhdash.data.AeService.planPoll(n, token);
+                    } catch (Throwable t) {
+                        return Json.obj().put("error", String.valueOf(t));
+                    }
+                }
+            }, 20000L);
+            if (r == null) r = Json.obj().put("error", "server-busy");
+            sendJson(ex, Json.bytes(r));
+            return;
+        }
+        if ("/api/ae/plan".equals(path) || "/api/ae/order".equals(path)) {
+            final String id = stringParam(ex, "id");
+            final String key = stringParam(ex, "key");
+            final long amount = longParam(ex, "amount", 1L);
+            final boolean submit = "/api/ae/order".equals(path);
+            Json.Obj r = state.call(new java.util.concurrent.Callable<Json.Obj>() {
+
+                @Override
+                public Json.Obj call() {
+                    com.gtnhdash.data.AeService.Net n = com.gtnhdash.data.AeService.byId(id);
+                    if (n == null) return Json.obj().put("error", "unknown-network");
+                    try {
+                        return submit ? com.gtnhdash.data.AeService.orderStart(n, key, amount)
+                            : com.gtnhdash.data.AeService.planStart(n, key, amount);
+                    } catch (Throwable t) {
+                        return Json.obj().put("error", String.valueOf(t));
+                    }
+                }
+            }, 20000L);
+            if (r == null) r = Json.obj().put("error", "server-busy");
+            sendJson(ex, Json.bytes(r));
+            return;
+        }
+        if ("/api/ae/items".equals(path)) {
+            final String id = stringParam(ex, "id");
+            final String q = stringParam(ex, "q");
+            final String kind = stringParam(ex, "kind");
+            Json.Obj r = state.call(new java.util.concurrent.Callable<Json.Obj>() {
+
+                @Override
+                public Json.Obj call() {
+                    com.gtnhdash.data.AeService.Net n = com.gtnhdash.data.AeService.byId(id);
+                    return n == null ? Json.obj().put("error", "unknown-network")
+                        : com.gtnhdash.data.AeService.items(n, q, kind, "1".equals(stringParam(ex, "refresh")));
+                }
+            }, 20000L);
+            sendJson(ex, Json.bytes(r == null ? Json.obj().put("error", "timeout") : r));
+            return;
+        }
+        if ("/api/ae/patterns".equals(path)) {
+            final String id = stringParam(ex, "id");
+            final String q = stringParam(ex, "q");
+            Json.Obj r = state.call(new java.util.concurrent.Callable<Json.Obj>() {
+
+                @Override
+                public Json.Obj call() {
+                    com.gtnhdash.data.AeService.Net n = com.gtnhdash.data.AeService.byId(id);
+                    return n == null ? Json.obj().put("error", "unknown-network") : com.gtnhdash.data.AeService.patterns(n, q);
+                }
+            }, 20000L);
+            sendJson(ex, Json.bytes(r == null ? Json.obj().put("error", "timeout") : r));
+            return;
+        }
+        sendJson(ex, Json.bytes(Json.obj().put("error", "not-found")));
+    }
+
+    /** Accepts 499, 499.5 and 499,5 style input and floors it to a block coordinate. */
+    private int floorParam(HttpExchange ex, String name) {
+        String v = stringParam(ex, name);
+        if (v == null) return 0;
+        v = v.trim().replace(',', '.');
+        try {
+            return (int) Math.floor(Double.parseDouble(v));
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    private long longParam(HttpExchange ex, String name, long def) {
+        String v = stringParam(ex, name);
+        if (v == null) return def;
+        try {
+            return Long.parseLong(v.trim());
+        } catch (Throwable t) {
+            return def;
+        }
+    }
 }
+
+
+

@@ -8,20 +8,22 @@ const $$ = (sel, root = document) => Array.from((root || document).querySelector
 const PAGES = [
   { id: 'overview', label: '总览', icon: 'grid' },
   { id: 'grid', label: '电网', icon: 'bolt' },
-  { id: 'energy', label: '电量', icon: 'bolt' },
+  { id: 'energy', label: '电量', icon: 'battery' },
   { id: 'machines', label: '机器', icon: 'cog' },
+  { id: 'ae', label: 'AE', icon: 'cube' },
   { id: 'players', label: '玩家', icon: 'user' },
-  { id: 'inventory', label: '背包', icon: 'bag' },
   { id: 'settings', label: '设置', icon: 'gear' },
 ];
 
 const ICONS = {
-  grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
-  bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" stroke-linejoin="round"/></svg>',
-  cog: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>',
-  user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5S20 17 20 21"/></svg>',
-  bag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="7" width="17" height="13" rx="2"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7"/></svg>',
-  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2.8l1 2.6 2.7-.6 1 2.6 2.6 1-.6 2.7 1.8 2-1.8 2 .6 2.7-2.6 1-1 2.6-2.7-.6-1 2.6-1-2.6-2.7.6-1-2.6-2.6-1 .6-2.7-1.8-2 1.8-2-.6-2.7 2.6-1 1-2.6 2.7.6Z" stroke-linejoin="round"/></svg>',
+  // flat, stroke-only glyphs: every page keeps a distinct silhouette
+  grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.2"/></svg>',
+  bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M13.5 2.5 5 13.5h5.5L9.5 21.5 19 10h-5.5z"/></svg>',
+  battery: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="2.5" y="7.5" width="16" height="9" rx="1.6"/><path d="M21 10.5v3"/><path d="M5.5 10.5v3M8.5 10.5v3M11.5 10.5v3" stroke-width="1.4"/></svg>',
+  cog: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/></svg>',
+  cube: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2.8 20 7.2v9.6L12 21.2 4 16.8V7.2z"/><path d="M4 7.2 12 11.6l8-4.4M12 11.6v9.6"/></svg>',
+  user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c1.2-3.4 4-5.2 7.5-5.2s6.3 1.8 7.5 5.2"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0"/><circle cx="16" cy="7" r="1.8"/><circle cx="10" cy="12" r="1.8"/><circle cx="18" cy="17" r="1.8"/></svg>',
 };
 
 const STATUS = {
@@ -197,11 +199,19 @@ async function refresh(force) {
   }
   S.fetching = true;
   try {
+    const t0 = performance.now();
     S.data = await api('/api/state');
+    S.latency = Math.round(performance.now() - t0);
     S.error = null;
     S.lastUpdate = Date.now();
     setConn(true);
-    if (S.page !== 'settings' || !document.querySelector('.ui-card')) { if (S.update) S.update(); else renderPage(); }
+    const rev = S.data && S.data.revision;
+    const same = rev != null && rev === S._lastRev;
+    S._lastRev = rev;
+    // identical payload: skip the DOM rebuild, keep the page responsive
+    if (!same && (S.page !== 'settings' || !document.querySelector('.ui-card'))) {
+      if (S.update) S.update(); else renderPage();
+    }
     updateChrome();
     handleAlerts(S.data);
   } catch (e) {
@@ -382,8 +392,8 @@ function renderPage() {
   else if (S.page === 'grid') renderGrid(view);
   else if (S.page === 'energy') renderEnergy(view);
   else if (S.page === 'machines') renderMachines(view);
+  else if (S.page === 'ae') renderAe(view);
   else if (S.page === 'players') renderPlayers(view);
-  else if (S.page === 'inventory') renderInventory(view);
   else renderSettings(view);
 
   if (S.update) S.update();
@@ -902,7 +912,19 @@ function filteredMachines() {
       m.id.includes(q) ||
       (m.ownerName || '').toLowerCase().includes(q)
     );
-  });
+  }).sort(byName);
+}
+
+/** Default order: A-Z by display name, identical machines stay together. */
+function byName(a, b) {
+  const an = (a.nameZh || a.name || '').toString();
+  const bn = (b.nameZh || b.name || '').toString();
+  return (
+    an.localeCompare(bn, 'zh') ||
+    (a.dim - b.dim) ||
+    (a.x - b.x) ||
+    (a.z - b.z)
+  );
 }
 
 function updateMachines() {
@@ -1005,7 +1027,7 @@ function playerCard(p) {
       <div class="bar-row"><span>护甲</span><span class="bar armor"><i style="width:${Math.min(100, (p.armor / 20) * 100)}%"></i></span><span class="mono">${p.armor}</span></div>
     </div>
     <div class="dim small mono">${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}</div>
-    <button class="btn sm" data-inv="${esc(p.uuid)}">查看背包</button>
+    
   </div>`;
 }
 
@@ -1013,15 +1035,12 @@ function renderPlayers(view) {
   view.innerHTML = `<div class="grid c3" id="pl-grid"></div>`;
   S.update = () => {
     const players = S.data.players || [];
+    const _plSig = JSON.stringify(players);
+    if (S._plSig === _plSig) return;
+    S._plSig = _plSig;
     $('#pl-grid').innerHTML = players.length
       ? players.map(playerCard).join('')
       : `<div class="empty-state" style="grid-column:1/-1"><b>暂无玩家在线</b>玩家加入后这里会显示生命、饱食、护甲与坐标。</div>`;
-    $$('#pl-grid [data-inv]').forEach((b) =>
-      b.addEventListener('click', () => {
-        S.inv = b.dataset.inv;
-        location.hash = '#/inventory';
-      }),
-    );
   };
 }
 
@@ -1053,18 +1072,22 @@ function renderInventory(view) {
       return;
     }
     if (!S.inv || !players.some((p) => p.uuid === S.inv)) S.inv = players[0].uuid;
-    $('#inv-tabs').innerHTML = players
+    const _tabsSig = players.map((p) => p.uuid + p.name).join('|');
+    if (S._invTabsSig !== _tabsSig) {
+      S._invTabsSig = _tabsSig;
+      $('#inv-tabs').innerHTML = players
       .map(
         (p) =>
           `<button data-u="${esc(p.uuid)}" class="${p.uuid === S.inv ? 'active' : ''}">${esc(p.name)}</button>`,
       )
       .join('');
-    $$('#inv-tabs button').forEach((b) =>
+      $$('#inv-tabs button').forEach((b) =>
       b.addEventListener('click', () => {
         S.inv = b.dataset.u;
         S.update();
       }),
-    );
+      );
+    }
 
     const p = players.find((x) => x.uuid === S.inv);
     const inv = (p && p.inventory) || { main: [], armor: [], selected: 0 };
@@ -1580,7 +1603,7 @@ async function openMachineDrawer(id) {
 /* click on a machine name opens the drawer */
 document.addEventListener("click", (e) => {
   const el = e.target.closest && e.target.closest("[data-open]");
-  if (el) openMachineDrawer(el.getAttribute("data-open"));
+  if (el) openMachineDrawer(el.getAttribute("data-open")).then(addHatchSection);
 });
 
 /* machine groups */
@@ -2015,3 +2038,435 @@ function drawEnergyChart() {
   line('gen', '#3fb950');
   line('use', '#ffb02e');
 }
+
+/* multiblock hatches: input/output buses, fluid, energy and maintenance hatches */
+async function addHatchSection() {
+  const drawer = document.querySelector('.drawer');
+  if (!drawer || drawer.querySelector('#drawer-hatches')) return;
+  const id = drawer.dataset.machineId;
+  if (!id) return;
+  try {
+    const d = await api('/api/machine?id=' + encodeURIComponent(id));
+    const list = d.hatches || [];
+    if (!list.length) return;
+    const content = drawer.querySelector('.drawer-content');
+    if (!content) return;
+    const box = document.createElement('div');
+    box.id = 'drawer-hatches';
+    box.innerHTML =
+      `<h3>\u4ed3\u5ba4\uff08${list.length}\uff09</h3><div class="drawer-items">` +
+      list
+        .map(
+          (h) =>
+            `<div class="drawer-item"><b>${esc(h.kind)}</b><span class="dim small">${h.x}, ${h.y}, ${h.z}${h.info ? " \u00b7 " + esc(h.info) : ""}</span></div>`,
+        )
+        .join('') +
+      '</div>';
+    content.appendChild(box);
+  } catch (e) {}
+}
+
+/* ------------------------------------------------------------------ AE page */
+
+function aeIcon() {
+  return '/api/icon?item=appliedenergistics2:tile.BlockController&meta=0';
+}
+
+function aeNetCard(n) {
+  const on = n.online;
+  const p = (v) => (v == null ? '-' : Math.round(v));
+  return `<div class="card ae-card" data-ae="${esc(n.id)}">
+    <div class="ae-head">
+      <img class="ae-logo" src="${aeIcon()}" alt="" onerror="this.style.display='none'">
+      <div class="ae-title">
+        <div class="m-name">${esc(n.label)}</div>
+        <div class="m-sub">DIM ${n.dim} · ${n.x}, ${n.y}, ${n.z}</div>
+      </div>
+      <span class="chip ${on ? 'ok' : 'bad'}">${on ? '在线' : '离线'}</span>
+    </div>
+    <div class="ae-metrics">
+      <div><span class="mk">耗电</span><b class="mono">${p(n.powerUsage)}</b> AE/t</div>
+      <div><span class="mk">发电</span><b class="mono">${p(n.powerInjection)}</b> AE/t</div>
+      <div><span class="mk">储能</span><b class="mono">${fmtShort(n.stored || 0)}</b></div>
+      <div><span class="mk">设备</span><b class="mono">${n.deviceCount || 0}</b></div>
+    </div>
+    <div class="ae-actions">
+      <button class="btn sm" data-ae-items="${esc(n.id)}">查看物品</button>
+      <button class="btn sm" data-ae-patterns="${esc(n.id)}">样板 / 下单</button>
+      <button class="btn sm" data-ae-detail="${esc(n.id)}">网络详情</button>
+      <button class="btn sm danger" data-ae-del="${esc(n.id)}">移除</button>
+    </div>
+  </div>`;
+}
+
+function renderAe(view) {
+  view.innerHTML = `
+    <div class="toolbar">
+      <div class="seg" id="ae-tabs"></div>
+      <span class="spacer grow"></span>
+      <span class="dim small" id="ae-note"></span>
+      <button class="btn sm primary" id="ae-add">添加网络</button>
+    </div>
+    <div id="ae-list" class="m-cards"></div>`;
+
+  function load() {
+    api('/api/ae/networks').then((d) => {
+      const nets = d.networks || [];
+      $('#ae-list').innerHTML = nets.length
+        ? nets.map(aeNetCard).join('')
+        : `<div class="empty-state"><b>还没有添加网络</b>点右上角“添加网络”，输入 AE 控制器坐标。</div>`;
+      $('#ae-note').textContent = nets.length + ' 个网络';
+      $$('#ae-list [data-ae-items]').forEach((b) =>
+        b.addEventListener('click', () => openAeItems(b.dataset.aeItems)),
+      );
+      $$('#ae-list [data-ae-patterns]').forEach((b) =>
+        b.addEventListener('click', () => openAePatterns(b.dataset.aePatterns)),
+      );
+      $$('#ae-list [data-ae-detail]').forEach((b) =>
+        b.addEventListener('click', () => openAeDetail(b.dataset.aeDetail)),
+      );
+      $$('#ae-list [data-ae-del]').forEach((b) =>
+        b.addEventListener('click', () => {
+          if (!confirm('移除这个网络？')) return;
+          api('/api/ae/remove?id=' + encodeURIComponent(b.dataset.aeDel), { method: 'POST' }).then(load);
+        }),
+      );
+    });
+  }
+
+  $('#ae-add').addEventListener('click', () => openAeAdd(load));
+  S.update = () => {
+    if (document.hidden) return;
+    const now = Date.now();
+    if (now - (S._aeLast || 0) < 8000) return;
+    S._aeLast = now;
+    load();
+  };
+  S._aeLast = 0;
+  S.update();
+}
+
+function aeFloor(v) {
+  const n = parseFloat(String(v == null ? '0' : v).replace(',', '.'));
+  return Number.isFinite(n) ? Math.floor(n) : 0;
+}
+
+function openAeAdd(done) {
+  const wrap = document.createElement('div');
+  wrap.className = 'drawer open';
+  wrap.innerHTML = `<div class="drawer-mask"></div><aside class="drawer-body">
+      <div class="drawer-head"><b>添加 AE 网络</b><button class="btn sm" id="ae-cancel">关闭</button></div>
+      <div class="drawer-content">
+        <div class="kv-grid">
+          <div><span>标签</span><input id="ae-label" class="drawer-input" placeholder="例如 主网 / 矿物网"></div>
+          <div><span>维度</span><input id="ae-dim" class="drawer-input" value="0"></div>
+          <div><span>X</span><input id="ae-x" class="drawer-input" placeholder="控制器 X"></div>
+          <div><span>Y</span><input id="ae-y" class="drawer-input" placeholder="控制器 Y"></div>
+          <div><span>Z</span><input id="ae-z" class="drawer-input" placeholder="控制器 Z"></div>
+        </div>
+        <button class="btn sm primary" id="ae-save">搜索并添加</button>
+        <div class="dim small" id="ae-msg" style="margin-top:8px"></div>
+      </div></aside>`;
+  document.body.appendChild(wrap);
+  const close = () => wrap.remove();
+  wrap.querySelector('.drawer-mask').addEventListener('click', close);
+  wrap.querySelector('#ae-cancel').addEventListener('click', close);
+  wrap.querySelector('#ae-save').addEventListener('click', () => {
+    const q = new URLSearchParams({
+      label: wrap.querySelector('#ae-label').value,
+      dim: aeFloor(wrap.querySelector('#ae-dim').value),
+      x: aeFloor(wrap.querySelector('#ae-x').value),
+      y: aeFloor(wrap.querySelector('#ae-y').value),
+      z: aeFloor(wrap.querySelector('#ae-z').value),
+    });
+    wrap.querySelector('#ae-msg').textContent = '搜索中…';
+    api('/api/ae/networks?' + q.toString(), { method: 'POST' }).then((r) => {
+      if (r.error) {
+        wrap.querySelector('#ae-msg').textContent =
+          r.error === 'not-an-ae-block' ? '这个坐标不是 AE 网络方块（控制器/接入点/接口）' : '添加失败：' + r.error;
+        return;
+      }
+      close();
+      if (done) done();
+    });
+  });
+}
+
+function openAeItems(id) {
+  const wrap = document.createElement('div');
+  wrap.className = 'drawer open';
+  wrap.innerHTML = `<div class="drawer-mask"></div><aside class="drawer-body wide">
+      <div class="drawer-head"><b>网络物品</b><button class="btn sm" id="ae-close">关闭</button></div>
+      <div class="drawer-content">
+        <div class="toolbar">
+          <div class="seg" id="ae-kind">
+            <button data-k="item" class="active">物品</button>
+            <button data-k="fluid">流体</button>
+          </div>
+          <input id="ae-q" class="drawer-input" placeholder="搜索名称" style="max-width:220px">
+          <span class="dim small" id="ae-count"></span>
+        </div>
+        <div id="ae-items"></div>
+      </div></aside>`;
+  document.body.appendChild(wrap);
+  const close = () => wrap.remove();
+  wrap.querySelector('.drawer-mask').addEventListener('click', close);
+  wrap.querySelector('#ae-close').addEventListener('click', close);
+  let kind = 'item';
+  let timer = null;
+  function load(refresh) {
+    const q = wrap.querySelector('#ae-q').value;
+    wrap.querySelector('#ae-count').textContent = '读取中…';
+    api(
+      `/api/ae/items?id=${encodeURIComponent(id)}&kind=${kind}&q=${encodeURIComponent(q)}${refresh ? '&refresh=1' : ''}`,
+    ).then((d) => {
+      if (d.scanning) {
+        wrap.querySelector('#ae-count').textContent = `读取中 ${d.done || 0} / ${d.total || 0}`;
+        setTimeout(() => load(false), 400);
+        return;
+      }
+      if (d.error) {
+        wrap.querySelector('#ae-items').innerHTML = `<div class="dim small">读取失败：${esc(d.error)}</div>`;
+        return;
+      }
+      wrap.querySelector('#ae-count').textContent = `${d.total || 0} 种`;
+      const rows = d.items || [];
+      wrap.querySelector('#ae-items').innerHTML = rows.length
+        ? `<div class="table-wrap"><table><thead><tr><th>名称</th><th class="num">数量</th><th></th></tr></thead><tbody>${rows
+            .map(
+              (i) => `<tr>
+                <td>${esc(i.name)}<div class="dim small">${esc(i.nameEn || '')} \u00b7 ${esc(i.item || '')}@${i.meta != null ? i.meta : ''}</div></td>
+                <td class="num mono">${fmtInt(i.count)}</td>
+                <td><button class="btn sm" data-ae-order="${esc(i.key)}" data-ae-name="${esc(i.name)}">下单</button></td>
+              </tr>`,
+            )
+            .join('')}</tbody></table></div>`
+        : `<div class="dim small">没有匹配的物品</div>`;
+      $$('#ae-items [data-ae-order]').forEach((b) =>
+        b.addEventListener('click', () => openAeOrder(id, b.dataset.aeOrder, b.dataset.aeName)),
+      );
+    });
+  }
+  wrap.querySelectorAll('#ae-kind button').forEach((b) =>
+    b.addEventListener('click', () => {
+      kind = b.dataset.k;
+      wrap.querySelectorAll('#ae-kind button').forEach((x) => x.classList.toggle('active', x === b));
+      load();
+    }),
+  );
+  wrap.querySelector('#ae-q').addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(load, 250);
+  });
+  load();
+}
+
+function openAeDetail(id) {
+  api('/api/ae/detail?id=' + encodeURIComponent(id)).then((n) => {
+    if (!n || n.error) return;
+    const devs = n.devices || [];
+    const wrap = document.createElement('div');
+    wrap.className = 'drawer open';
+    wrap.innerHTML = `<div class="drawer-mask"></div><aside class="drawer-body">
+        <div class="drawer-head"><b>${esc(n.label)}</b><button class="btn sm" id="ae-close">关闭</button></div>
+        <div class="drawer-content">
+          <div class="kv-grid">
+            <div><span>状态</span><b>${n.online ? '在线' : '离线'}</b></div>
+            <div><span>控制器</span><b>${esc(n.controller || '-')}</b></div>
+            <div><span>耗电</span><b class="mono">${Math.round(n.powerUsage || 0)} AE/t</b></div>
+            <div><span>发电</span><b class="mono">${Math.round(n.powerInjection || 0)} AE/t</b></div>
+            <div><span>储能</span><b class="mono">${fmtShort(n.stored || 0)} / ${fmtShort(n.capacity || 0)}</b></div>
+            <div><span>合成 CPU</span><b>${n.cpus || 0}</b></div>
+          </div>
+          <h3>合成 CPU（${(n.crafting || []).length}）</h3>
+          ${
+            (n.crafting || []).length
+              ? `<div class="table-wrap"><table><thead><tr><th>CPU</th><th>状态</th><th>正在合成</th><th class="num">剩余</th><th class="num">总量</th><th class="num">协处理</th></tr></thead><tbody>${(n.crafting || [])
+                  .map(
+                    (c) => `<tr>
+                      <td>${esc(c.name || '')}</td>
+                      <td>${c.busy ? '<span class="chip bad">运行中</span>' : '<span class="chip ok">空闲</span>'}</td>
+                      <td>${esc(c.output || '-')}</td>
+                      <td class="num mono">${c.remaining != null ? fmtInt(c.remaining) : '-'}</td>
+                      <td class="num mono">${c.start != null ? fmtInt(c.start) : '-'}</td>
+                      <td class="num mono">${c.co || 0}</td>
+                    </tr>`,
+                  )
+                  .join('')}</tbody></table></div>`
+              : '<div class="dim small">没有合成 CPU</div>'
+          }
+          <h3>连接设备（${n.deviceCount || 0}）</h3>
+          ${
+            devs.length
+              ? `<div class="table-wrap"><table><tbody>${devs
+                  .map((x) => `<tr><td>${esc(x.name)}</td><td class="num mono">${x.count}</td></tr>`)
+                  .join('')}</tbody></table></div>`
+              : '<div class="dim small">无</div>'
+          }
+        </div></aside>`;
+    document.body.appendChild(wrap);
+    const close = () => wrap.remove();
+    wrap.querySelector('.drawer-mask').addEventListener('click', close);
+    wrap.querySelector('#ae-close').addEventListener('click', close);
+  });
+}
+
+/* ------------------------------------------------------------- AE ordering */
+
+function openAeOrder(netId, key, name) {
+  const wrap = document.createElement('div');
+  wrap.className = 'drawer open';
+  wrap.innerHTML = `<div class="drawer-mask"></div><aside class="drawer-body">
+      <div class="drawer-head"><b>下单：${esc(name || key)}</b><button class="btn sm" id="ord-close">关闭</button></div>
+      <div class="drawer-content">
+        <div class="kv-grid">
+          <div><span>数量</span><input id="ord-amount" class="drawer-input" value="64"></div>
+          <div><span>库存</span><b id="ord-stock">-</b></div>
+          <div><span>CPU 字节</span><b id="ord-bytes">-</b></div>
+          <div><span>空闲 CPU</span><b id="ord-cpu">-</b></div>
+        </div>
+        <h3>需要的原料</h3>
+        <div id="ord-needs" class="dim small">计算中…</div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn sm" id="ord-refresh">刷新库存</button>
+          <button class="btn sm primary" id="ord-submit" disabled>确认下单</button>
+        </div>
+        <div class="dim small" id="ord-msg" style="margin-top:8px"></div>
+      </div></aside>`;
+  document.body.appendChild(wrap);
+  const close = () => wrap.remove();
+  wrap.querySelector('.drawer-mask').addEventListener('click', close);
+  wrap.querySelector('#ord-close').addEventListener('click', close);
+  const msg = (s) => (wrap.querySelector('#ord-msg').textContent = s);
+
+  function pollPlan(token, tries) {
+    if (tries > 120) {
+      msg('计算超时：AE 合成计算没有在 60 秒内完成');
+      return;
+    }
+    api(`/api/ae/planpoll?id=${encodeURIComponent(netId)}&token=${encodeURIComponent(token)}`).then((d) => {
+      if (d.error) return msg('查询失败：' + d.error);
+      if (d.pending) {
+        msg('计算中… ' + tries * 0.5 + 's');
+        return setTimeout(() => pollPlan(token, tries + 1), 500);
+      }
+      wrap.querySelector('#ord-stock').textContent = fmtInt(d.stock || 0);
+      wrap.querySelector('#ord-bytes').textContent = fmtShort(d.bytes || 0);
+      const cpus = d.cpus || [];
+      const free = cpus.filter((c) => !c.busy).length;
+      wrap.querySelector('#ord-cpu').textContent = free + ' / ' + cpus.length;
+      const needs = d.needs || [];
+      wrap.querySelector('#ord-needs').innerHTML = needs.length
+        ? `<div class="table-wrap"><table><tbody>${needs
+            .map(
+              (n) =>
+                `<tr><td>${esc(n.name)}</td><td class="num mono">${fmtInt(n.count)} <span class="dim">(库存 ${fmtInt(
+                  n.stock || 0,
+                )})</span></td></tr>`,
+            )
+            .join('')}</tbody></table></div>`
+        : '无需额外原料';
+      const btn = wrap.querySelector('#ord-submit');
+      btn.disabled = false;
+      msg(free > 0 ? '' : '没有空闲 CPU，仍可提交（会排队）');
+    });
+  }
+
+  function plan() {
+    const amount = Math.max(1, parseInt(wrap.querySelector('#ord-amount').value || '1', 10));
+    wrap.querySelector('#ord-submit').disabled = true;
+    msg('计算中…');
+    api(`/api/ae/plan?id=${encodeURIComponent(netId)}&key=${encodeURIComponent(key)}&amount=${amount}`).then((d) => {
+      if (d.error) return msg('查询失败：' + d.error);
+      if (d.token) pollPlan(d.token, 0);
+    });
+  }
+  wrap.querySelector('#ord-amount').addEventListener('change', plan);
+  wrap.querySelector('#ord-refresh').addEventListener('click', plan);
+  plan();
+
+  wrap.querySelector('#ord-submit').addEventListener('click', () => {
+    const amount = Math.max(1, parseInt(wrap.querySelector('#ord-amount').value || '1', 10));
+    if (!confirm(`确认下单 ${amount} 个「${name || key}」？`)) return;
+    msg('提交中…');
+    api(
+      `/api/ae/order?id=${encodeURIComponent(netId)}&key=${encodeURIComponent(key)}&amount=${amount}`,
+      { method: 'POST' },
+    ).then((d) => {
+      if (d.error) return msg('下单失败：' + d.error);
+      if (!d.token) return msg('下单失败：没有任务令牌');
+      pollOrder(d.token, 0);
+    });
+  });
+
+  function pollOrder(token, tries) {
+    if (tries > 120) return msg('提交超时');
+    api(`/api/ae/orderpoll?id=${encodeURIComponent(netId)}&token=${encodeURIComponent(token)}`).then((d) => {
+      if (d.error) return msg('下单失败：' + d.error);
+      if (d.pending) return setTimeout(() => pollOrder(token, tries + 1), 500);
+      msg(`已提交到 CPU ${d.cpu || ''}（任务 ${d.id || ''}）`);
+    });
+  }
+}
+
+
+function openAePatterns(id) {
+  const wrap = document.createElement('div');
+  wrap.className = 'drawer open';
+  wrap.innerHTML = `<div class="drawer-mask"></div><aside class="drawer-body wide">
+      <div class="drawer-head"><b>样板 / 可合成</b><button class="btn sm" id="pp-close">关闭</button></div>
+      <div class="drawer-content">
+        <div class="toolbar">
+          <button class="btn sm primary" id="pp-scan">扫描样板</button>
+          <input id="pp-q" class="drawer-input" placeholder="筛选产物" style="max-width:220px" disabled>
+          <span class="dim small" id="pp-count">尚未扫描</span>
+        </div>
+        <div class="dim small" style="margin-bottom:8px">扫描会遍历所有样板供应器，只在需要时点一次；结果缓存 5 分钟。</div>
+        <div id="pp-list"></div>
+      </div></aside>`;
+  document.body.appendChild(wrap);
+  const close = () => wrap.remove();
+  wrap.querySelector('.drawer-mask').addEventListener('click', close);
+  wrap.querySelector('#pp-close').addEventListener('click', close);
+  let rows = [];
+  function render() {
+    const q = (wrap.querySelector('#pp-q').value || '').toLowerCase();
+    const list = q ? rows.filter((r) => (r.name || '').toLowerCase().includes(q) || (r.key || '').toLowerCase().includes(q)) : rows;
+    wrap.querySelector('#pp-list').innerHTML = list.length
+      ? `<div class="table-wrap"><table><thead><tr><th>可合成</th><th class="num">样板数</th><th class="num">每次产出</th><th></th></tr></thead><tbody>${list
+          .map(
+            (r) => `<tr>
+              <td>${esc(r.name)}</td>
+              <td class="num mono">${r.patterns}</td>
+              <td class="num mono">${fmtInt(r.per)}</td>
+              <td><button class="btn sm" data-pp-order="${esc(r.key)}" data-pp-name="${esc(r.name)}">下单</button></td>
+            </tr>`,
+          )
+          .join('')}</tbody></table></div>`
+      : `<div class="dim small">${rows.length ? '没有匹配项' : '还没有扫描'}</div>`;
+    $$('#pp-list [data-pp-order]').forEach((b) =>
+      b.addEventListener('click', () => openAeOrder(id, b.dataset.ppOrder, b.dataset.ppName)),
+    );
+  }
+  function scan(refresh) {
+    api(`/api/ae/providers?id=${encodeURIComponent(id)}${refresh ? '&refresh=1' : ''}`).then((d) => {
+      if (d.error) {
+        wrap.querySelector('#pp-count').textContent = '扫描失败：' + d.error;
+        return;
+      }
+      if (d.scanning) {
+        wrap.querySelector('#pp-count').textContent = `扫描中 ${d.done || 0} / ${d.total || 0} 个供应器`;
+        setTimeout(() => scan(false), 600);
+        return;
+      }
+      rows = d.craftable || [];
+      wrap.querySelector('#pp-count').textContent = `${d.total || 0} 种可合成`;
+      wrap.querySelector('#pp-q').disabled = false;
+      render();
+    });
+  }
+  wrap.querySelector('#pp-scan').addEventListener('click', () => scan(true));
+  wrap.querySelector('#pp-q').addEventListener('input', render);
+  scan(false);
+}
+

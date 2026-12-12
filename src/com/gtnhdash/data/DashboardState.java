@@ -115,6 +115,10 @@ public final class DashboardState {
         uptimeTicks++;
         timing();
         drainCalls();
+        try {
+            com.gtnhdash.data.AeService.tick();
+            com.gtnhdash.data.AeService.tickItems();
+        } catch (Throwable ignored) {}
         if (tick % Math.max(20, cfg.historySampleTicks) == 0) sampleEu(server);
         if (dirty || tick % Math.max(10, cfg.scanIntervalTicks) == 0) {
             dirty = false;
@@ -223,7 +227,7 @@ public final class DashboardState {
                 .put("buffer", totalBuffer)
                 .put("gen", totalGen));
             root.put("machines", machineArr);
-            root.put("players", PlayerService.players(server, cfg.exposeInventories));
+            root.put("players", PlayerService.players(server, false)); // inventory view removed from the panel
             root.put("alerts", alertJson());
             root.put("alertSeq", alertSeq);
             root.put("meta", machineMeta.json());
