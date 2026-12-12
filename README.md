@@ -44,6 +44,11 @@ Two jars are published in the release:
   still renders machine icons from the textures already inside the installed
   mods.
 
+## Documentation
+
+- [Configuration and hosting guide (English)](docs/CONFIG.en.md)
+- [配置与开设指南（中文）](docs/CONFIG.zh.md)
+
 ## Configuration
 
 `config/gtnhdash.cfg` (restart required after editing):
