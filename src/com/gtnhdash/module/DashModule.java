@@ -21,6 +21,12 @@ public interface DashModule {
     /** Called every module tick (once per second, on the server thread). */
     default void tick() {}
 
+    /** A player said something in chat. Runs on the server thread. */
+    default void onChat(String player, String message) {}
+
+    /** A command was executed (already allowed, not yet run). Runs on the server thread. */
+    default void onCommand(String sender, String command) {}
+
     /** Called before the module is unloaded or replaced by a new version. */
     default void dispose() {}
 

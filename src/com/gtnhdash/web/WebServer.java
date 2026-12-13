@@ -418,6 +418,29 @@ public final class WebServer {
             }
         }
 
+        if ("/api/modules".equals(path) || "/api/modules/reload".equals(path)) {
+            boolean reload = "/api/modules/reload".equals(path);
+            if (reload && !cfg.allowControl) {
+                sendJson(ex, Json.bytes(Json.obj().put("error", "control-disabled")));
+                return;
+            }
+            if (reload) com.gtnhdash.module.ModuleHost.reload(stringParam(ex, "jar"));
+            else com.gtnhdash.module.ModuleHost.sweep(true);
+            Json.Obj r = com.gtnhdash.module.ModuleHost.list();
+            sendJson(ex, Json.bytes(r));
+            return;
+        }
+        if (path.startsWith("/api/ext/")) {
+            String reqBody = "";
+            try {
+                reqBody = readBody(ex);
+            } catch (Throwable ignored) {}
+            String body = com.gtnhdash.module.ModuleHost.handle(ex.getRequestMethod(), path, ex.getRequestURI().getQuery(), reqBody);
+            if (body != null) {
+                sendJson(ex, body.getBytes("UTF-8"));
+                return;
+            }
+        }
         send(ex, 404, "application/json; charset=utf-8", "{\"error\":\"unknown-route\"}".getBytes(UTF8), false);
     }
 
@@ -1398,29 +1421,6 @@ public final class WebServer {
             if (r == null) r = Json.obj().put("error", "server-busy");
             sendJson(ex, Json.bytes(r));
             return;
-        }
-        if ("/api/modules".equals(path) || "/api/modules/reload".equals(path)) {
-            boolean reload = "/api/modules/reload".equals(path);
-            if (reload && !cfg.allowControl) {
-                sendJson(ex, Json.bytes(Json.obj().put("error", "control-disabled")));
-                return;
-            }
-            if (reload) com.gtnhdash.module.ModuleHost.reload(stringParam(ex, "jar"));
-            else com.gtnhdash.module.ModuleHost.sweep(true);
-            Json.Obj r = com.gtnhdash.module.ModuleHost.list();
-            sendJson(ex, Json.bytes(r));
-            return;
-        }
-        if (path.startsWith("/api/ext/")) {
-            String reqBody = "";
-            try {
-                reqBody = readBody(ex);
-            } catch (Throwable ignored) {}
-            String body = com.gtnhdash.module.ModuleHost.handle(ex.getRequestMethod(), path, ex.getRequestURI().getQuery(), reqBody);
-            if (body != null) {
-                sendJson(ex, body.getBytes("UTF-8"));
-                return;
-            }
         }
         if ("/api/ae/items".equals(path)) {
             final String id = stringParam(ex, "id");

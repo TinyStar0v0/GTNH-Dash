@@ -39,6 +39,7 @@ public final class ModuleHost {
     private static boolean allowControl = true;
     private static long lastSweep;
     private static long lastTick;
+    private static boolean bridgeRegistered;
 
     private ModuleHost() {}
 
@@ -48,12 +49,28 @@ public final class ModuleHost {
             log("module folder not writable: " + folder);
         }
         allowControl = control;
+        if (!bridgeRegistered) {
+            try {
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new EventBridge());
+                bridgeRegistered = true;
+            } catch (Throwable t) {
+                log("event bridge failed: " + t);
+            }
+        }
         sweep(true);
         log("modules folder: " + folder.getAbsolutePath());
     }
 
     public static synchronized void setAllowControl(boolean control) {
         allowControl = control;
+        if (!bridgeRegistered) {
+            try {
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new EventBridge());
+                bridgeRegistered = true;
+            } catch (Throwable t) {
+                log("event bridge failed: " + t);
+            }
+        }
     }
 
     /**
@@ -189,7 +206,6 @@ public final class ModuleHost {
         long now = System.currentTimeMillis();
         if (now - lastTick < 1000L) return;
         lastTick = now;
-        sweep(false);
         for (Loaded m : MODULES.values()) {
             if (m.module == null) continue;
             try {
@@ -253,9 +269,23 @@ public final class ModuleHost {
             } catch (Throwable ignored) {}
             arr.add(item);
         }
-        return Json.obj()
+        Json.Obj out = Json.obj()
             .put("folder", folder == null ? "" : folder.getAbsolutePath())
             .put("modules", arr);
+        int jars = 0;
+        if (folder != null) {
+            File[] files = folder.listFiles();
+            if (files != null) {
+                for (File f : files) if (f.isFile() && f.getName()
+                    .toLowerCase()
+                    .endsWith(".jar")) jars++;
+            }
+        }
+        out.put("exists", folder != null && folder.isDirectory())
+            .put("readable", folder != null && folder.canRead())
+            .put("jarCount", jars)
+            .put("loaded", MODULES.size());
+        return out;
     }
 
     /** Serves /api/ext/&lt;id&gt;/&lt;path&gt;; returns null when nothing matched. */
@@ -413,5 +443,26 @@ public final class ModuleHost {
             } catch (Throwable ignored) {}
         }
     }
+
+    /** Forwards a chat line to every module. */
+    public static synchronized void dispatchChat(String player, String message) {
+        for (Loaded m : MODULES.values()) {
+            if (m.module == null) continue;
+            try {
+                m.module.onChat(player, message);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    /** Forwards a command to every module. */
+    public static synchronized void dispatchCommand(String sender, String command) {
+        for (Loaded m : MODULES.values()) {
+            if (m.module == null) continue;
+            try {
+                m.module.onCommand(sender, command);
+            } catch (Throwable ignored) {}
+        }
+    }
 }
+
 

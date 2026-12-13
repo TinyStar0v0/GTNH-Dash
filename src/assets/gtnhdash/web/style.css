@@ -520,7 +520,7 @@ html[data-theme="light"] .m-sub, html[data-theme="light"] .m-metrics { color: va
 .m-name[data-open] { cursor: pointer; }
 .m-name[data-open]:hover { color: var(--accent, var(--amber)); text-decoration: underline; text-underline-offset: 3px; }
 
-/* motion: drawer slide, page and tab fades (disable with the 鐣岄潰鍔ㄧ敾 toggle) */
+/* motion: drawer slide, page and tab fades (disable with the 閻ｅ矂娼伴崝銊ф暰 toggle) */
 .drawer-mask { opacity: 0; transition: opacity 0.2s ease; }
 .drawer-body { transform: translateX(100%); transition: transform 0.22s cubic-bezier(0.22, 0.61, 0.36, 1); }
 .drawer.open .drawer-mask { opacity: 1; }
@@ -654,3 +654,25 @@ img.brand-mark {
 /* ------------------------------------------------------------- module icons */
 .mod-ico { width: 20px; height: 20px; display: block; }
 .mod-ico-wrap { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; }
+
+/* ------------------------------------------------------------- modules on phones */
+@media (max-width: 560px) {
+  #mod-list .table-wrap { overflow: visible; }
+  #mod-list table { min-width: 0; width: 100%; display: block; }
+  #mod-list thead { display: none; }
+  #mod-list tbody, #mod-list tr, #mod-list td { display: block; width: 100%; }
+  #mod-list tr {
+    border: 1px solid var(--line, #30363d);
+    border-radius: 10px;
+    margin-bottom: 10px;
+    padding: 10px 12px;
+  }
+  #mod-list td { border: 0 !important; padding: 3px 0 !important; }
+  #mod-list td:first-child { display: none; }
+  #mod-list td:last-child { display: flex; gap: 8px; margin-top: 6px; }
+  #mod-list td:last-child .btn { flex: 1; }
+}
+
+/* module sidebar icons */
+.nav-svg { width: 20px; height: 20px; display: block; flex: 0 0 20px; }
+.nav-btn .nav-svg { color: inherit; }

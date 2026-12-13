@@ -22,7 +22,7 @@ const ICONS = {
   bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M13.5 2.5 5 13.5h5.5L9.5 21.5 19 10h-5.5z"/></svg>',
   battery: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="2.5" y="7.5" width="16" height="9" rx="1.6"/><path d="M21 10.5v3"/><path d="M5.5 10.5v3M8.5 10.5v3M11.5 10.5v3" stroke-width="1.4"/></svg>',
   cog: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/></svg>',
-  plugin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M10 3.5h4v3a2 2 0 1 0 4 0v-1h2.5v5h-1a2 2 0 1 0 0 4h1v5H17a2 2 0 1 0-4 0v1h-5v-3H5a2 2 0 1 0 0-4h1z"/></svg>',
+  plugin: "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'><path d='M19.44 7.85c-.05.32.06.65.29.88l1.57 1.57c.47.47.7 1.09.7 1.7s-.23 1.23-.7 1.7l-1.61 1.61a.98.98 0 0 1-.84.28c-.47-.07-.8-.48-.97-.93a2.5 2.5 0 1 0-3.21 3.21c.45.17.85.5.92.97a.98.98 0 0 1-.28.84l-1.61 1.61a2.4 2.4 0 0 1-3.41 0l-1.57-1.57a1.03 1.03 0 0 0-.88-.29c-.49.07-.84.5-1.02.97a2.5 2.5 0 1 1-3.24-3.24c.46-.18.89-.53.97-1.02a1.03 1.03 0 0 0-.29-.88L2.7 13.7A2.4 2.4 0 0 1 2 12c0-.62.24-1.23.71-1.7L4.23 8.77c.24-.24.58-.35.92-.3.51.08.88.53 1.07 1.01a2.5 2.5 0 1 0 3.26-3.26c-.48-.2-.93-.56-1.01-1.07-.05-.34.06-.68.3-.92l1.53-1.53A2.4 2.4 0 0 1 12 2c.62 0 1.23.24 1.7.71l1.57 1.57c.23.23.56.34.88.29.49-.07.84-.5 1.02-.97a2.5 2.5 0 1 1 3.24 3.24c-.46.18-.89.53-.97 1.02z'/></svg>",
   cube: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2.8 20 7.2v9.6L12 21.2 4 16.8V7.2z"/><path d="M4 7.2 12 11.6l8-4.4M12 11.6v9.6"/></svg>',
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c1.2-3.4 4-5.2 7.5-5.2s6.3 1.8 7.5 5.2"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0"/><circle cx="16" cy="7" r="1.8"/><circle cx="10" cy="12" r="1.8"/><circle cx="18" cy="17" r="1.8"/></svg>',
@@ -361,6 +361,7 @@ function route() {
   const raw = location.hash.replace(/^#\/?/, '').trim();
   S.page = PAGES.some((p) => p.id === raw) ? raw : 'overview';
   renderNav();
+  setTimeout(() => refreshModuleNav(true), 300);
   if (S.page === 'settings') loadUi().then(renderPage); else renderPage();
   updateChrome();
 }
@@ -369,7 +370,8 @@ function route() {
 
 function renderPage() {
   S.update = null;
-  const title = PAGES.find((p) => p.id === S.page).label;
+  const meta = PAGES.find((p) => p.id === S.page);
+  const title = meta ? meta.label : S.page.indexOf('ext:') === 0 ? '模块页面' : '面板';
   $('#page-title').textContent = title;
   $('#page-sub').textContent = subTitle();
 
@@ -383,6 +385,10 @@ function renderPage() {
   }
 
   const view = $('#view');
+  if (view.dataset.cur !== S.page) {
+    view.dataset.cur = S.page;
+    view.dataset.modPage = '';
+  }
   view.classList.remove('page-enter');
   void view.offsetWidth;
   if (!S.data) {
@@ -2186,7 +2192,7 @@ function renderAe(view) {
         }),
       );
     });
-  }
+    }
 
   $('#ae-add').addEventListener('click', () => openAeAdd(load));
   S.update = () => {
@@ -2601,22 +2607,27 @@ function openAeTasks(id) {
 
 function iconOf(m) {
   const raw = (m.pageIcon || '').trim();
-  if (!raw) return ICONS.plugin;
-  if (raw.startsWith('<svg')) return raw.replace('<svg', '<svg class="mod-ico"');
-  if (ICONS[raw]) return ICONS[raw];
-  return ICONS.plugin;
+  const svg = raw.startsWith('<svg') ? raw : ICONS[raw] || ICONS.plugin;
+  return svg
+    .replace('<svg', '<svg class="nav-svg" width="20" height="20"')
+    .replace(/class="nav-svg"/, 'class="nav-svg"');
 }
 
 function renderModules(view) {
+  // build once, then only refresh the numbers: render() runs on every state poll
+  if (view.dataset.modPage === '1') return;
+  view.dataset.modPage = '1';
   view.innerHTML = `<div class="card">
       <h2>模块</h2>
       <div class="dim small" id="mod-folder">读取中…</div>
+      <div class="dim small" id="mod-diag" style="margin-top:4px"></div>
       <div id="mod-list" style="margin-top:12px"></div>
       <div style="display:flex;gap:8px;margin-top:12px">
         <button class="btn sm" id="mod-reload-all">重新加载全部</button>
+        <button class="btn sm" id="mod-refresh">刷新列表</button>
       </div>
       <div class="dim small" style="margin-top:10px">
-        把 jar 放进上面那个目录即可；改完 jar 会自动热重载。模块声明 page() 后会在侧边栏多一个入口。
+        把 jar 放进上面那个目录即可；不会自动扫描，点按钮才加载。模块声明 page() 后会在侧边栏多一个入口。
       </div>
     </div>`;
   const list = view.querySelector('#mod-list');
@@ -2625,51 +2636,92 @@ function renderModules(view) {
       load(),
     );
   view.querySelector('#mod-reload-all').addEventListener('click', () => rel());
-  function load() {
-    api('/api/modules').then((d) => {
-      view.querySelector('#mod-folder').textContent = d.folder ? '目录：' + d.folder : '';
-      const mods = d.modules || [];
-      list.innerHTML = mods.length
-        ? `<div class="table-wrap"><table><thead><tr><th>图标</th><th>模块</th><th>文件</th><th>状态</th><th></th></tr></thead><tbody>${mods
-            .map(
-              (m) => `<tr>
-                <td><span class="mod-ico-wrap">${iconOf(m)}</span></td>
-                <td>${esc(m.pageLabel || m.name || m.id || m.jar)}</td>
-                <td class="dim small">${esc(m.jar)}</td>
-                <td>${
-                  m.ok
-                    ? `<span class="chip ok">${esc(m.status || '已加载')}</span>`
-                    : `<span class="chip bad">${esc(m.error || '加载失败')}</span>`
-                }</td>
-                <td>
-                  ${m.pageId ? `<button class="btn sm" data-mod-open="${esc(m.pageId)}">打开</button>` : ''}
-                  <button class="btn sm" data-mod-reload="${esc(m.jar)}">重载</button>
-                </td>
-              </tr>`,
-            )
-            .join('')}</tbody></table></div>`
-        : '<div class="dim small">还没有模块。把 jar 放进上面那个目录即可。</div>';
-      $$('#mod-list [data-mod-reload]').forEach((b) =>
-        b.addEventListener('click', () => rel(b.dataset.modReload)),
-      );
-      $$('#mod-list [data-mod-open]').forEach((b) =>
-        b.addEventListener('click', () => {
-          S.page = 'ext:' + b.dataset.modOpen;
-          render();
-        }),
-      );
-      syncModuleNav(mods);
-    });
+  view.querySelector('#mod-refresh').addEventListener('click', () => load());
+  let lastSig = '';
+  async function load() {
+    const folder = view.querySelector('#mod-folder');
+    const diag = view.querySelector('#mod-diag');
+    let d;
+    try {
+      d = await api('/api/modules');
+    } catch (e) {
+      folder.textContent = '接口不可用';
+      if (diag) diag.textContent = String(e && e.message ? e.message : e) + '（服务端 jar 可能不是最新版）';
+      list.innerHTML = '<div class="dim small">无法读取模块列表：/api/modules 请求失败。</div>';
+      return;
+    }
+    if (!d || (!d.folder && d.error)) {
+      folder.textContent = '接口不可用';
+      if (diag) diag.textContent = String((d && d.error) || '') + '（服务端 jar 可能不是最新版）';
+      list.innerHTML = '<div class="dim small">无法读取模块列表：/api/modules 返回异常。</div>';
+      return;
+    }
+    folder.textContent = d.folder ? '目录：' + d.folder : '';
+    if (diag)
+      diag.textContent = `存在：${d.exists ? '是' : '否'} · 可读：${d.readable ? '是' : '否'} · jar 数：${
+        d.jarCount || 0
+      } · 已加载：${d.loaded || 0}`;
+    const mods = d.modules || [];
+    const sig = JSON.stringify(mods.map((m) => [m.jar, m.ok, m.status, m.error]));
+    syncModuleNav(mods);
+    if (sig === lastSig) return;
+    lastSig = sig;
+    list.innerHTML = mods.length
+      ? `<div class="table-wrap"><table><thead><tr><th>图标</th><th>模块</th><th>文件</th><th>状态</th><th></th></tr></thead><tbody>${mods
+          .map(
+            (m) => `<tr>
+              <td><span class="mod-ico-wrap">${iconOf(m)}</span></td>
+              <td>${esc(m.pageLabel || m.name || m.id || m.jar)}</td>
+              <td class="dim small">${esc(m.jar)}</td>
+              <td>${
+                m.ok
+                  ? `<span class="chip ok">${esc(m.status || '已加载')}</span>`
+                  : `<span class="chip bad">${esc(m.error || '加载失败')}</span>`
+              }</td>
+              <td>
+                ${m.pageId ? `<button class="btn sm" data-mod-open="${esc(m.pageId)}">打开</button>` : ''}
+                <button class="btn sm" data-mod-reload="${esc(m.jar)}">重载</button>
+              </td>
+            </tr>`,
+          )
+          .join('')}</tbody></table></div>`
+      : '<div class="dim small">还没有模块。把 jar 放进上面那个目录即可。</div>';
+    $$('#mod-list [data-mod-reload]').forEach((b) =>
+      b.addEventListener('click', () => rel(b.dataset.modReload)),
+    );
+    $$('#mod-list [data-mod-open]').forEach((b) =>
+      b.addEventListener('click', () => {
+        S.page = 'ext:' + b.dataset.modOpen;
+        render();
+      }),
+    );
   }
   load();
 }
 
 /** Adds/removes sidebar entries for modules that declare a page. */
+
+let _modNavAt = 0;
+function refreshModuleNav(force) {
+  const now = Date.now();
+  if (!force && now - _modNavAt < 15000) return;
+  _modNavAt = now;
+  api('/api/modules')
+    .then((d) => {
+      if (d && d.modules) syncModuleNav(d.modules);
+    })
+    .catch(() => {});
+}
+
 function syncModuleNav(mods) {
   const nav = document.querySelector('nav');
   if (!nav) return;
   $$('nav [data-mod-nav]').forEach((el) => el.remove());
-  const anchor = nav.querySelector('[data-page="modules"]') || nav.querySelector('[data-page="settings"]');
+  const anchor =
+    nav.querySelector('[data-page="modules"]') ||
+    nav.querySelector('[data-page="settings"]') ||
+    [...nav.children].reverse().find((el) => (el.textContent || '').includes('模块')) ||
+    null;
   mods
     .filter((m) => m.ok && m.pageId)
     .forEach((m) => {
@@ -2687,8 +2739,21 @@ function syncModuleNav(mods) {
 }
 
 function renderModulePage(view, id) {
-  view.innerHTML = `<div class="card" style="padding:0;overflow:hidden">
-      <iframe src="/api/ext/${encodeURIComponent(id)}/__view"
-              style="width:100%;height:calc(100vh - 140px);border:0;background:transparent"></iframe>
-    </div>`;
+  view.innerHTML = `<div class="card" id="mod-page"><div class="dim small">加载中…</div></div>`;
+  const host = view.querySelector('#mod-page');
+  fetch('/api/ext/' + encodeURIComponent(id) + '/__view')
+    .then((r) => r.text())
+    .then((html) => {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      host.innerHTML = doc.body.innerHTML;
+      // inline scripts from the module page must be re-created to run
+      doc.querySelectorAll('script').forEach((s) => {
+        const el = document.createElement('script');
+        el.textContent = s.textContent;
+        host.appendChild(el);
+      });
+    })
+    .catch((e) => {
+      host.innerHTML = `<div class="dim small">模块页面加载失败：${esc(String(e && e.message ? e.message : e))}</div>`;
+    });
 }
