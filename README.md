@@ -37,6 +37,8 @@ GTNH Dash 是一个跑在游戏进程内的网页面板，用于查看和管理 
 
 - [配置与开设指南（中文）](docs/CONFIG.zh.md)
 - [Configuration and hosting guide (English)](docs/CONFIG.en.md)
+- [配置项详解（中文）](docs/CONFIG-REFERENCE.zh.md)
+- [Configuration reference (English)](docs/CONFIG-REFERENCE.en.md)
 - [模块接入指南（中文）](docs/MODULES.zh.md)
 - [Module integration guide (English)](docs/MODULES.en.md)
 
