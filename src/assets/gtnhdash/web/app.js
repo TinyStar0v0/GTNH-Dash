@@ -359,9 +359,8 @@ function updateChrome() {
 function route() {
   S.animNext = true;
   const raw = location.hash.replace(/^#\/?/, '').trim();
-  S.page = PAGES.some((p) => p.id === raw) ? raw : 'overview';
+  S.page = PAGES.some((p) => p.id === raw) || raw.indexOf('ext:') === 0 ? raw : 'overview';
   renderNav();
-  setTimeout(() => refreshModuleNav(true), 300);
   if (S.page === 'settings') loadUi().then(renderPage); else renderPage();
   updateChrome();
 }
@@ -407,7 +406,7 @@ function renderPage() {
   else renderSettings(view);
 
   if (S.update) S.update();
-  view.classList.add('page-enter');
+  if (S.page.indexOf('ext:') !== 0) view.classList.add('page-enter');
 }
 
 function subTitle() {
@@ -1349,7 +1348,7 @@ function boot() {
   setInterval(tickCountdowns, 1000);
   window.addEventListener('resize', () => {
     if (S.update) S.update();
-  view.classList.add('page-enter');
+  if (S.page.indexOf('ext:') !== 0) view.classList.add('page-enter');
   });
   loadUi();
   bindUiDelegated();
@@ -2714,46 +2713,94 @@ function refreshModuleNav(force) {
 }
 
 function syncModuleNav(mods) {
-  const nav = document.querySelector('nav');
+  const nav = document.querySelector('#nav') || document.querySelector('nav');
   if (!nav) return;
-  $$('nav [data-mod-nav]').forEach((el) => el.remove());
+  $$('#nav [data-mod-nav]').forEach((el) => el.remove());
   const anchor =
     nav.querySelector('[data-page="modules"]') ||
     nav.querySelector('[data-page="settings"]') ||
-    [...nav.children].reverse().find((el) => (el.textContent || '').includes('模块')) ||
     null;
-  mods
-    .filter((m) => m.ok && m.pageId)
-    .forEach((m) => {
-      const el = document.createElement('button');
-      el.className = 'nav-btn';
-      el.setAttribute('data-mod-nav', m.pageId);
-      el.innerHTML = `<span class="nav-ico">${iconOf(m)}</span><span>${esc(m.pageLabel || m.id)}</span>`;
-      el.addEventListener('click', () => {
-        S.page = 'ext:' + m.pageId;
-        render();
-      });
-      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor);
-      else nav.appendChild(el);
+  const list = mods.filter((m) => m.ok && m.pageId);
+  let prev = anchor;
+  list.forEach((m) => {
+    const btn = document.createElement('button');
+    btn.setAttribute('data-mod-nav', m.pageId);
+    btn.setAttribute('data-page', 'ext:' + m.pageId);
+    btn.className = S.page === 'ext:' + m.pageId ? 'active' : '';
+    btn.innerHTML = iconOf(m) + `<span>${esc(m.pageLabel || m.id)}</span>`;
+    btn.addEventListener('click', () => {
+      location.hash = '#/ext:' + m.pageId;
     });
+    if (prev && prev.parentNode) {
+      prev.insertAdjacentElement('afterend', btn);
+      prev = btn;
+    } else nav.appendChild(btn);
+  });
 }
 
 function renderModulePage(view, id) {
-  view.innerHTML = `<div class="card" id="mod-page"><div class="dim small">加载中…</div></div>`;
-  const host = view.querySelector('#mod-page');
-  fetch('/api/ext/' + encodeURIComponent(id) + '/__view')
-    .then((r) => r.text())
-    .then((html) => {
-      const doc = new DOMParser().parseFromString(html, 'text/html');
-      host.innerHTML = doc.body.innerHTML;
-      // inline scripts from the module page must be re-created to run
-      doc.querySelectorAll('script').forEach((s) => {
-        const el = document.createElement('script');
-        el.textContent = s.textContent;
-        host.appendChild(el);
+  // keep the page as-is across state polls; only the module's own refresh button reloads it
+  if (view.dataset.modPageId === id) return;
+  view.dataset.modPageId = id;
+  view.innerHTML = `<div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <b>${esc(S.page.slice(4))}</b>
+        <button class="btn sm" id="mod-page-refresh">刷新页面</button>
+      </div>
+      <div id="mod-page-body"><div class="dim small">加载中…</div></div>
+    </div>`;
+  const host = view.querySelector('#mod-page-body');
+  function load() {
+    host.innerHTML = '<div class="dim small">加载中…</div>';
+    fetch('/api/ext/' + encodeURIComponent(id) + '/__view?t=' + Date.now())
+      .then((r) => r.text())
+      .then((html) => {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        host.innerHTML = doc.body.innerHTML;
+        // declarative actions: no module script is ever executed
+        host.querySelectorAll('[data-mod-call]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const out = host.querySelector('#out') || host.querySelector('[data-mod-out]');
+            const params = new URLSearchParams();
+            (btn.dataset.modInput || '')
+              .split(',')
+              .filter(Boolean)
+              .forEach((key) => {
+                const field = host.querySelector('#' + key);
+                params.set(key, field ? field.value : '');
+              });
+            const url = `/api/ext/${encodeURIComponent(id)}/${btn.dataset.modCall}?${params}`;
+            if (out) out.textContent = '请求中…';
+            try {
+              const r = await fetch(url, { method: btn.dataset.modMethod || 'GET' });
+              const text = await r.text();
+              if (btn.dataset.modCall === 'log') {
+                const box = host.querySelector('#chatlog');
+                try {
+                  const rows = JSON.parse(text);
+                  if (box)
+                    box.innerHTML = rows
+                      .map(
+                        (x) =>
+                          `<div><span class="dim small">${new Date(x.t).toLocaleTimeString()}</span> <b>${
+                            x.who
+                          }</b> ${x.text}</div>`,
+                      )
+                      .join('');
+                } catch (e) {
+                  if (box) box.textContent = text;
+                }
+              } else if (out) out.textContent = text;
+            } catch (err) {
+              if (out) out.textContent = '请求失败：' + (err && err.message ? err.message : err);
+            }
+          });
+        });
+      })
+      .catch((e) => {
+        host.innerHTML = `<div class="dim small">模块页面加载失败：${esc(String(e && e.message ? e.message : e))}</div>`;
       });
-    })
-    .catch((e) => {
-      host.innerHTML = `<div class="dim small">模块页面加载失败：${esc(String(e && e.message ? e.message : e))}</div>`;
-    });
+  }
+  view.querySelector('#mod-page-refresh').addEventListener('click', load);
+  load();
 }

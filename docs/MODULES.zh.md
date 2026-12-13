@@ -174,3 +174,23 @@ jar cf uptime.jar -C out . -C meta module.json
 ```
 
 把 `gtnhdash-1.0.0.jar` 放进 classpath 就能引用 `DashModule`。
+
+## 10. 模块页面（声明式 UI）
+
+模块页面是纯 HTML，**不要写 `<script>`**。按钮通过属性声明行为，面板负责绑定：
+
+```html
+<button data-mod-call="say" data-mod-method="POST" data-mod-input="text">发送广播</button>
+<input id="text">
+<pre id="out"></pre>
+```
+
+| 属性 | 说明 |
+|---|---|
+| `data-mod-call` | `/api/ext/<id>/` 之后的路由 |
+| `data-mod-method` | `GET`（默认）或 `POST` |
+| `data-mod-input` | 逗号分隔的控件 id，值会作为查询参数带上 |
+| `#out` | 结果写到这里（原样显示 JSON） |
+| `#chatlog` | 可选，聊天记录会渲染成列表 |
+
+这样请求由面板的 `/app.js` 发起，不存在 CSP、跨域、缓存导致的脚本不执行问题。

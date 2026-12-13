@@ -171,3 +171,24 @@ jar cf uptime.jar -C out . -C meta module.json
 ```
 
 Adding `gtnhdash-1.0.0.jar` to the classpath is enough to compile against `DashModule`.
+
+## 10. Module pages (declarative UI)
+
+Module pages are plain HTML; **never add `<script>`**. Buttons declare their behaviour and the panel binds it:
+
+```html
+<button data-mod-call="say" data-mod-method="POST" data-mod-input="text">Broadcast</button>
+<input id="text">
+<pre id="out"></pre>
+```
+
+| Attribute | Meaning |
+|---|---|
+| `data-mod-call` | route after `/api/ext/<id>/` |
+| `data-mod-method` | `GET` (default) or `POST` |
+| `data-mod-input` | comma separated element ids whose values become query parameters |
+| `#out` | result is written here |
+| `#chatlog` | optional, renders chat rows as a list |
+
+The request is issued by the panel's own `/app.js`, so CSP, CORS and stale module scripts can no
+longer break it.

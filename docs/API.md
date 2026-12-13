@@ -41,6 +41,28 @@ All responses are JSON unless noted. Control endpoints require `security.allowCo
 | GET | `/api/ae/tasks?id=` | Live crafting CPUs: output, progress, remaining, ingredients |
 | POST | `/api/ae/cancel?id=&task=` | Cancel a job this panel submitted |
 
+## Module pages (declarative)
+
+Module pages are plain HTML; **they must not contain `<script>`**. Buttons carry attributes and the
+panel binds the behaviour:
+
+```html
+<button data-mod-call="say" data-mod-method="POST" data-mod-input="text">发送广播</button>
+<input id="text">
+<pre id="out"></pre>
+```
+
+| Attribute | Meaning |
+|---|---|
+| `data-mod-call` | path after `/api/ext/<id>/` |
+| `data-mod-method` | `GET` (default) or `POST` |
+| `data-mod-input` | comma separated element ids whose values become query parameters |
+| `#out` | result text is written here (JSON as-is) |
+| `[data-mod-out]` / `#chatlog` | optional alternative output targets |
+
+The panel performs the request with the session cookies already present and no CORS or CSP
+complications, because the call is made by `/app.js`, not by module code.
+
 ## Modules
 
 | Method | Path | Purpose |

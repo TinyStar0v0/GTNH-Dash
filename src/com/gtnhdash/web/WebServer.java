@@ -201,6 +201,7 @@ public final class WebServer {
     }
 
     private void api(HttpExchange ex, String path, String method) throws IOException {
+        if (moduleApi(ex, path)) return;
         if ("/api/login".equals(path)) {
             login(ex, method);
             return;
@@ -1208,7 +1209,7 @@ public final class WebServer {
         h.set("X-Frame-Options", "DENY");
         h.set(
             "Content-Security-Policy",
-            "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://mc-heads.net https://crafatar.com https://minotar.net; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+            "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://mc-heads.net https://crafatar.com https://minotar.net; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
     }
 
     private static boolean acceptsGzip(String value) {
@@ -1476,7 +1477,40 @@ public final class WebServer {
             return def;
         }
     }
+
+    // modules must answer before the session gate: they have their own auth story
+    private boolean moduleApi(HttpExchange ex, String path) throws IOException {
+        String method = ex.getRequestMethod();
+        if ("/api/modules".equals(path) || "/api/modules/reload".equals(path)) {
+            boolean reload = "/api/modules/reload".equals(path);
+            if (reload && !cfg.allowControl) {
+                sendJson(ex, Json.bytes(Json.obj().put("error", "control-disabled")));
+                return true;
+            }
+            if (reload) com.gtnhdash.module.ModuleHost.reload(stringParam(ex, "jar"));
+            else com.gtnhdash.module.ModuleHost.sweep(true);
+            sendJson(ex, Json.bytes(com.gtnhdash.module.ModuleHost.list()));
+            return true;
+        }
+        if (path.startsWith("/api/ext/")) {
+            try {
+                cpw.mods.fml.common.FMLLog.info("[gtnhdash] ext request " + method + " " + path);
+            } catch (Throwable ignored) {}
+            String reqBody = "";
+            try {
+                reqBody = readBody(ex);
+            } catch (Throwable ignored) {}
+            String body = com.gtnhdash.module.ModuleHost.handle(method, path, ex.getRequestURI()
+                .getQuery(), reqBody);
+            if (body != null) {
+                sendJson(ex, body.getBytes("UTF-8"));
+                return true;
+            }
+        }
+        return false;
+    }
 }
+
 
 
 
