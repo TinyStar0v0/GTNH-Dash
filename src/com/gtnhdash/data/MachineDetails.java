@@ -88,7 +88,6 @@ public final class MachineDetails {
             java.util.Set<Object> seen = java.util.Collections.newSetFromMap(
                 new java.util.IdentityHashMap<Object, Boolean>());
             scanHatchFields(mte, hatchList, seen);
-            if (hatchList.size() == 0) proximityHatches(gt, hatchList, seen);
             o.put("hatches", hatchList);
         o.put("fluids", fluids);
         } catch (Throwable t) {
@@ -188,35 +187,7 @@ public final class MachineDetails {
         }
     }
 
-    /** Last resort: look for hatch tiles next to the controller (radius 8). */
-    private static void proximityHatches(gregtech.api.interfaces.tileentity.IGregTechTileEntity gt,
-        com.gtnhdash.web.Json.Arr list, java.util.Set<Object> seen) {
-        try {
-            net.minecraft.world.World w = gt.getWorld();
-            int cx = gt.getXCoord(), cy = gt.getYCoord(), cz = gt.getZCoord();
-            for (int dx = -8; dx <= 8; dx++) {
-                for (int dy = -8; dy <= 8; dy++) {
-                    for (int dz = -8; dz <= 8; dz++) {
-                        net.minecraft.tileentity.TileEntity te = w.func_147438_o(cx + dx, cy + dy, cz + dz);
-                        if (!(te instanceof gregtech.api.interfaces.tileentity.IGregTechTileEntity)) continue;
-                        gregtech.api.interfaces.tileentity.IGregTechTileEntity g =
-                            (gregtech.api.interfaces.tileentity.IGregTechTileEntity) te;
-                        gregtech.api.interfaces.metatileentity.IMetaTileEntity im;
-                        try {
-                            im = g.getMetaTileEntity();
-                        } catch (Throwable t) {
-                            continue;
-                        }
-                        if (im == null) continue;
-                        String cls = im.getClass()
-                            .getSimpleName();
-                        if (!looksLikeHatch(cls)) continue;
-                        addHatchOne(list, g, labelForClass(cls), seen);
-                    }
-                }
-            }
-        } catch (Throwable ignored) {}
-    }
+
 
     private static boolean looksLikeHatch(String cls) {
         String n = cls.toLowerCase();

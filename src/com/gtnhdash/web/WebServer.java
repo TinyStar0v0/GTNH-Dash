@@ -1412,7 +1412,11 @@ public final class WebServer {
             return;
         }
         if (path.startsWith("/api/ext/")) {
-            String body = com.gtnhdash.module.ModuleHost.handle(ex.getRequestMethod(), path, ex.getRequestURI().getQuery());
+            String reqBody = "";
+            try {
+                reqBody = readBody(ex);
+            } catch (Throwable ignored) {}
+            String body = com.gtnhdash.module.ModuleHost.handle(ex.getRequestMethod(), path, ex.getRequestURI().getQuery(), reqBody);
             if (body != null) {
                 sendJson(ex, body.getBytes("UTF-8"));
                 return;

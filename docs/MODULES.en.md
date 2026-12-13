@@ -69,6 +69,23 @@ public class UptimeModule implements DashModule {
 }
 ```
 
+## 3.5 Sidebar entry and icon
+
+A module can add its own sidebar button:
+
+```java
+@Override
+public NavPage page() {
+    return new NavPage("push", "Push",
+        "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linejoin='round'><path d='M4 10.5 20 4l-6 16-2.5-6z'/></svg>");
+}
+```
+
+- The entry appears above "Modules" after loading and disappears on unload;
+- A `page.html` inside the jar becomes the page body (`/api/ext/<id>/__view`);
+- Icon rules: `viewBox="0 0 24 24"`, stroke only, `currentColor`, width `1.7`, rendered 20x20;
+- Built-in names also work: `grid / bolt / battery / cog / cube / user / gear / plugin`; empty falls back to the plugin glyph.
+
 ## 4. ModuleContext
 
 | Method | Meaning |
@@ -77,13 +94,17 @@ public class UptimeModule implements DashModule {
 | `long tickIntervalMs()` | Tick interval, currently 1000 |
 | `boolean allowControl()` | Whether the panel may change state (`security.allowControl`) |
 | `void log(String)` | Writes `[gtnhdash] [<id>] ...` to the game log |
-| `void route(String path, RouteHandler)` | Registers `/api/ext/<id>/<path>` |
+| `void route(String path, RouteHandler)` | Registers `/api/ext/<id>/<path>`; a trailing `/` means prefix match |
+| `Store store()` | Persistent key-value store (`get/put/save`, backed by `store.properties`) |
 
 `RouteHandler`:
 
 ```java
-String handle(String method, String query) throws Exception;
+String handle(String method, String query, String body) throws Exception;
 ```
+
+- `body` is the UTF-8 decoded request body;
+- returning `null` means 404;
 
 - The returned string is sent as the HTTP body (JSON recommended);
 - `null` means 404;
@@ -128,6 +149,10 @@ Example response:
   ]
 }
 ```
+
+## 7.5 Version declaration
+
+Add `"api": "1"` to `module.json`. The host speaks API version 1; modules declaring another version are rejected with a visible reason instead of failing later with `NoSuchMethodError`.
 
 ## 8. Ground rules
 

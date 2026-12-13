@@ -121,6 +121,12 @@ public final class ModuleHost {
             Map<String, String> meta = parseMeta(text);
             entryId = meta.get("id");
             entryClass = meta.get("main");
+            String api = meta.get("api");
+            if (api != null && !"1".equals(api.trim())) {
+                m.error = "unsupported api version " + api;
+                log("skip " + jar.getName() + ": " + m.error);
+                return m;
+            }
         } catch (Throwable t) {
             m.error = String.valueOf(t);
             log("read " + jar.getName() + " failed: " + t);
@@ -228,16 +234,24 @@ public final class ModuleHost {
             try {
                 if (m.module != null) status = m.module.status();
             } catch (Throwable ignored) {}
-            arr.add(
-                Json.obj()
-                    .put("jar", en.getKey())
+            Json.Obj item = Json.obj()
+                .put("jar", en.getKey())
                     .put("id", m.id == null ? "" : m.id)
                     .put("name", m.name == null ? "" : m.name)
                     .put("ok", m.module != null)
                     .put("error", m.error == null ? "" : m.error)
                     .put("status", status)
-                    .put("routes", m.routes.size())
-                    .put("size", m.jar.length()));
+                .put("routes", m.routes.size())
+                .put("size", m.jar.length());
+            try {
+                DashModule.NavPage page = m.module == null ? null : m.module.page();
+                if (page != null && page.id != null) {
+                    item.put("pageId", page.id)
+                        .put("pageLabel", page.label == null ? m.id : page.label)
+                        .put("pageIcon", page.icon == null ? "" : page.icon);
+                }
+            } catch (Throwable ignored) {}
+            arr.add(item);
         }
         return Json.obj()
             .put("folder", folder == null ? "" : folder.getAbsolutePath())
@@ -246,16 +260,47 @@ public final class ModuleHost {
 
     /** Serves /api/ext/&lt;id&gt;/&lt;path&gt;; returns null when nothing matched. */
     public static synchronized String handle(String method, String path, String query) {
+        return handle(method, path, query, "");
+    }
+
+    public static synchronized String handle(String method, String path, String query, String body) {
         String rest = path.substring("/api/ext/".length());
         int slash = rest.indexOf('/');
         String id = slash < 0 ? rest : rest.substring(0, slash);
         String sub = slash < 0 ? "" : rest.substring(slash + 1);
         for (Loaded m : MODULES.values()) {
             if (m.module == null || m.id == null || !m.id.equalsIgnoreCase(id)) continue;
+            if ("__view".equals(sub)) {
+                // optional page.html inside the jar, served as the module page body
+                try (JarFile jf = new JarFile(m.jar)) {
+                    JarEntry entry = jf.getJarEntry("page.html");
+                    if (entry == null) return null;
+                    try (InputStream in = jf.getInputStream(entry)) {
+                        java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+                        byte[] b = new byte[4096];
+                        int n;
+                        while ((n = in.read(b)) > 0) buf.write(b, 0, n);
+                        return new String(buf.toByteArray(), "UTF-8");
+                    }
+                } catch (Throwable ignored) {
+                    return null;
+                }
+            }
             DashModule.RouteHandler h = m.routes.get(sub);
+            String tail = null;
+            if (h == null) {
+                for (Map.Entry<String, DashModule.RouteHandler> en : m.routes.entrySet()) {
+                    String k = en.getKey();
+                    if (k.endsWith("/") && sub.startsWith(k)) {
+                        h = en.getValue();
+                        tail = sub;
+                        break;
+                    }
+                }
+            }
             if (h == null) continue;
             try {
-                return h.handle(method, query);
+                return h.handle(method, tail == null ? query : (query == null ? "" : query), body);
             } catch (Throwable t) {
                 return Json.obj()
                     .put("error", String.valueOf(t))
@@ -314,6 +359,11 @@ public final class ModuleHost {
         public void route(String path, DashModule.RouteHandler handler) {
             owner.routes.put(path == null ? "" : path.replaceAll("^/+", ""), handler);
         }
+
+        @Override
+        public DashModule.Store store() {
+            return new DiskStore(dataDirectory());
+        }
     }
 
     /** Convenience for modules: builds a JSON object string. */
@@ -330,4 +380,38 @@ public final class ModuleHost {
         for (Loaded m : MODULES.values()) if (m.id != null) out.add(m.id);
         return out;
     }
+
+    /** Simple properties-backed store; writes on save() and on every put for safety. */
+    private static final class DiskStore implements DashModule.Store {
+
+        private final java.util.Properties props = new java.util.Properties();
+        private final File file;
+
+        DiskStore(File dir) {
+            this.file = new File(dir, "store.properties");
+            try (java.io.InputStream in = new java.io.FileInputStream(file)) {
+                props.load(in);
+            } catch (Throwable ignored) {}
+        }
+
+        @Override
+        public String get(String key, String def) {
+            return props.getProperty(key, def);
+        }
+
+        @Override
+        public void put(String key, String value) {
+            if (value == null) props.remove(key);
+            else props.setProperty(key, value);
+            save();
+        }
+
+        @Override
+        public synchronized void save() {
+            try (java.io.OutputStream out = new java.io.FileOutputStream(file)) {
+                props.store(out, "gtnhdash module store");
+            } catch (Throwable ignored) {}
+        }
+    }
 }
+

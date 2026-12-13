@@ -72,6 +72,23 @@ public class UptimeModule implements DashModule {
 }
 ```
 
+## 3.5 侧边栏入口与图标
+
+模块可以给自己的功能加一个侧边栏按钮：
+
+```java
+@Override
+public NavPage page() {
+    return new NavPage("push", "推送",
+        "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linejoin='round'><path d='M4 10.5 20 4l-6 16-2.5-6z'/></svg>");
+}
+```
+
+- 加载后侧边栏「模块」上方自动多一个入口，卸载后自动移除；
+- jar 里放 `page.html` 会作为该页面的内容（`/api/ext/<id>/__view`）；
+- 图标规范：`viewBox="0 0 24 24"`、只用 `stroke`、颜色 `currentColor`、线宽 `1.7`、渲染 20×20；
+- 也可以填内置图标名：`grid / bolt / battery / cog / cube / user / gear / plugin`；留空用默认插件图标。
+
 ## 4. ModuleContext
 
 | 方法 | 说明 |
@@ -80,13 +97,17 @@ public class UptimeModule implements DashModule {
 | `long tickIntervalMs()` | tick 间隔，目前固定 1000 |
 | `boolean allowControl()` | 面板是否允许修改状态（对应 `security.allowControl`） |
 | `void log(String)` | 写入游戏日志，前缀 `[gtnhdash] [<id>]` |
-| `void route(String path, RouteHandler)` | 注册 `/api/ext/<id>/<path>` |
+| `void route(String path, RouteHandler)` | 注册 `/api/ext/<id>/<path>`；以 `/` 结尾表示前缀匹配 |
+| `Store store()` | 持久化键值存储（`get/put/save`，落 `store.properties`） |
 
 `RouteHandler`：
 
 ```java
-String handle(String method, String query) throws Exception;
+String handle(String method, String query, String body) throws Exception;
 ```
+
+- `body` 是已按 UTF-8 解码的请求体；
+- 返回 `null` 视为 404；
 
 - 返回字符串会原样作为 HTTP 响应体（建议 JSON）；
 - 返回 `null` 视为 404；
@@ -131,6 +152,10 @@ jar 变化 → dispose() → 关闭旧 loader → 新 loader → 新实例 → i
   ]
 }
 ```
+
+## 7.5 版本声明
+
+`module.json` 里加 `"api": "1"`。面板当前 API 版本为 1，不匹配的模块会被拒绝加载并显示原因，避免接口演进后旧模块炸在 `NoSuchMethodError`。
 
 ## 8. 注意事项
 

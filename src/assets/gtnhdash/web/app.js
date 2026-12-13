@@ -12,6 +12,7 @@ const PAGES = [
   { id: 'machines', label: '机器', icon: 'cog' },
   { id: 'ae', label: 'AE', icon: 'cube' },
   { id: 'players', label: '玩家', icon: 'user' },
+  { id: 'modules', label: '模块', icon: 'plugin' },
   { id: 'settings', label: '设置', icon: 'gear' },
 ];
 
@@ -21,6 +22,7 @@ const ICONS = {
   bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M13.5 2.5 5 13.5h5.5L9.5 21.5 19 10h-5.5z"/></svg>',
   battery: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="2.5" y="7.5" width="16" height="9" rx="1.6"/><path d="M21 10.5v3"/><path d="M5.5 10.5v3M8.5 10.5v3M11.5 10.5v3" stroke-width="1.4"/></svg>',
   cog: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/></svg>',
+  plugin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M10 3.5h4v3a2 2 0 1 0 4 0v-1h2.5v5h-1a2 2 0 1 0 0 4h1v5H17a2 2 0 1 0-4 0v1h-5v-3H5a2 2 0 1 0 0-4h1z"/></svg>',
   cube: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2.8 20 7.2v9.6L12 21.2 4 16.8V7.2z"/><path d="M4 7.2 12 11.6l8-4.4M12 11.6v9.6"/></svg>',
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c1.2-3.4 4-5.2 7.5-5.2s6.3 1.8 7.5 5.2"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0"/><circle cx="16" cy="7" r="1.8"/><circle cx="10" cy="12" r="1.8"/><circle cx="18" cy="17" r="1.8"/></svg>',
@@ -394,6 +396,8 @@ function renderPage() {
   else if (S.page === 'machines') renderMachines(view);
   else if (S.page === 'ae') renderAe(view);
   else if (S.page === 'players') renderPlayers(view);
+  else if (S.page === 'modules') renderModules(view);
+  else if (S.page.indexOf('ext:') === 0) renderModulePage(view, S.page.slice(4));
   else renderSettings(view);
 
   if (S.update) S.update();
@@ -2591,4 +2595,100 @@ function openAeTasks(id) {
   }
   load();
   timer = setInterval(load, 2000);
+}
+
+/* ------------------------------------------------------------- modules page */
+
+function iconOf(m) {
+  const raw = (m.pageIcon || '').trim();
+  if (!raw) return ICONS.plugin;
+  if (raw.startsWith('<svg')) return raw.replace('<svg', '<svg class="mod-ico"');
+  if (ICONS[raw]) return ICONS[raw];
+  return ICONS.plugin;
+}
+
+function renderModules(view) {
+  view.innerHTML = `<div class="card">
+      <h2>模块</h2>
+      <div class="dim small" id="mod-folder">读取中…</div>
+      <div id="mod-list" style="margin-top:12px"></div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button class="btn sm" id="mod-reload-all">重新加载全部</button>
+      </div>
+      <div class="dim small" style="margin-top:10px">
+        把 jar 放进上面那个目录即可；改完 jar 会自动热重载。模块声明 page() 后会在侧边栏多一个入口。
+      </div>
+    </div>`;
+  const list = view.querySelector('#mod-list');
+  const rel = (jar) =>
+    api('/api/modules/reload' + (jar ? '?jar=' + encodeURIComponent(jar) : ''), { method: 'POST' }).then(() =>
+      load(),
+    );
+  view.querySelector('#mod-reload-all').addEventListener('click', () => rel());
+  function load() {
+    api('/api/modules').then((d) => {
+      view.querySelector('#mod-folder').textContent = d.folder ? '目录：' + d.folder : '';
+      const mods = d.modules || [];
+      list.innerHTML = mods.length
+        ? `<div class="table-wrap"><table><thead><tr><th>图标</th><th>模块</th><th>文件</th><th>状态</th><th></th></tr></thead><tbody>${mods
+            .map(
+              (m) => `<tr>
+                <td><span class="mod-ico-wrap">${iconOf(m)}</span></td>
+                <td>${esc(m.pageLabel || m.name || m.id || m.jar)}</td>
+                <td class="dim small">${esc(m.jar)}</td>
+                <td>${
+                  m.ok
+                    ? `<span class="chip ok">${esc(m.status || '已加载')}</span>`
+                    : `<span class="chip bad">${esc(m.error || '加载失败')}</span>`
+                }</td>
+                <td>
+                  ${m.pageId ? `<button class="btn sm" data-mod-open="${esc(m.pageId)}">打开</button>` : ''}
+                  <button class="btn sm" data-mod-reload="${esc(m.jar)}">重载</button>
+                </td>
+              </tr>`,
+            )
+            .join('')}</tbody></table></div>`
+        : '<div class="dim small">还没有模块。把 jar 放进上面那个目录即可。</div>';
+      $$('#mod-list [data-mod-reload]').forEach((b) =>
+        b.addEventListener('click', () => rel(b.dataset.modReload)),
+      );
+      $$('#mod-list [data-mod-open]').forEach((b) =>
+        b.addEventListener('click', () => {
+          S.page = 'ext:' + b.dataset.modOpen;
+          render();
+        }),
+      );
+      syncModuleNav(mods);
+    });
+  }
+  load();
+}
+
+/** Adds/removes sidebar entries for modules that declare a page. */
+function syncModuleNav(mods) {
+  const nav = document.querySelector('nav');
+  if (!nav) return;
+  $$('nav [data-mod-nav]').forEach((el) => el.remove());
+  const anchor = nav.querySelector('[data-page="modules"]') || nav.querySelector('[data-page="settings"]');
+  mods
+    .filter((m) => m.ok && m.pageId)
+    .forEach((m) => {
+      const el = document.createElement('button');
+      el.className = 'nav-btn';
+      el.setAttribute('data-mod-nav', m.pageId);
+      el.innerHTML = `<span class="nav-ico">${iconOf(m)}</span><span>${esc(m.pageLabel || m.id)}</span>`;
+      el.addEventListener('click', () => {
+        S.page = 'ext:' + m.pageId;
+        render();
+      });
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor);
+      else nav.appendChild(el);
+    });
+}
+
+function renderModulePage(view, id) {
+  view.innerHTML = `<div class="card" style="padding:0;overflow:hidden">
+      <iframe src="/api/ext/${encodeURIComponent(id)}/__view"
+              style="width:100%;height:calc(100vh - 140px);border:0;background:transparent"></iframe>
+    </div>`;
 }
