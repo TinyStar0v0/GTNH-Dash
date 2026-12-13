@@ -118,6 +118,7 @@ public final class DashboardState {
         try {
             com.gtnhdash.data.AeService.tick();
             com.gtnhdash.data.AeService.tickItems();
+            com.gtnhdash.module.ModuleHost.tick();
         } catch (Throwable ignored) {}
         if (tick % Math.max(20, cfg.historySampleTicks) == 0) sampleEu(server);
         if (dirty || tick % Math.max(10, cfg.scanIntervalTicks) == 0) {

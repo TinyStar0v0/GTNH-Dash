@@ -968,6 +968,33 @@ public final class AeService {
             if (cpu == null) return Json.obj().put("error", "no-cpu");
             ICraftingLink link = cg.submitJob(job, null, cpu, false, machineSource());
             if (link == null) return Json.obj().put("error", "submit-failed");
+            try {
+                LINKS.put(
+                    link.getCraftingID(),
+                    link);
+                // snapshot the ingredient list so the task view can show it later
+                try {
+                    Json.Arr needs = Json.arr();
+                    @SuppressWarnings("unchecked")
+                    IItemList<appeng.api.storage.data.IAEStack<?>> plan =
+                        (IItemList<appeng.api.storage.data.IAEStack<?>>) (IItemList<?>) AEApi.instance()
+                            .storage()
+                            .createItemList();
+                    job.populatePlan(plan);
+                    int needCount = 0;
+                    for (appeng.api.storage.data.IAEStack<?> st : plan) {
+                        if (st == null) continue;
+                        String nm = st instanceof IAEItemStack ? itemName(((IAEItemStack) st).getItemStack())
+                            : String.valueOf(st);
+                        needs.add(
+                            Json.obj()
+                                .put("name", nm)
+                                .put("count", st.getStackSize()));
+                        if (++needCount >= 40) break;
+                    }
+                    TASK_NEEDS.put(link.getCraftingID(), needs);
+                } catch (Throwable ignored) {}
+            } catch (Throwable ignored) {}
             return Json.obj()
                 .put("ok", true)
                 .put("cpu", cpu.getName())
@@ -1113,7 +1140,83 @@ public final class AeService {
             return "?";
         }
     }
+
+    // ---------------------------------------------------------------- crafting tasks
+
+    private static final java.util.Map<String, ICraftingLink> LINKS = new java.util.HashMap<String, ICraftingLink>();
+    private static final java.util.Map<String, Json.Arr> TASK_NEEDS = new java.util.HashMap<String, Json.Arr>();
+
+    /** Live view of every crafting CPU: what it runs, how far along, how big it is. */
+    public static Json.Obj tasks(Net n) {
+        Json.Obj o = Json.obj();
+        IGrid grid = gridOf(n);
+        if (grid == null) return o.put("error", "offline");
+        ICraftingGrid cg = grid.getCache(ICraftingGrid.class);
+        if (cg == null) return o.put("error", "no-crafting");
+        Json.Arr arr = Json.arr();
+        try {
+            for (ICraftingCPU cpu : cg.getCpus()) {
+                Json.Obj c = Json.obj();
+                String name = cpu.getName();
+                c.put("name", name);
+                c.put("busy", cpu.isBusy());
+                c.put("co", cpu.getCoProcessors());
+                c.put("storage", cpu.getAvailableStorage());
+                long start = 0, remaining = 0;
+                String output = null;
+                String taskId = null;
+                try {
+                    IAEItemStack out = cpu.getFinalOutput();
+                    if (out != null && out.getItemStack() != null) {
+                        output = itemName(out.getItemStack());
+                        remaining = cpu.getRemainingItemCount();
+                        start = cpu.getStartItemCount();
+                    }
+                } catch (Throwable ignored) {}
+                if (output != null) {
+                    c.put("output", output);
+                    c.put("remaining", remaining);
+                    c.put("start", start);
+                    c.put("done", Math.max(0L, start - remaining));
+                    c.put("percent", start > 0 ? (int) Math.round(100.0 * (start - remaining) / start) : 0);
+                }
+                // a job we started can be cancelled; in-game jobs cannot
+                for (java.util.Map.Entry<String, ICraftingLink> en : LINKS.entrySet()) {
+                    ICraftingLink l = en.getValue();
+                    if (l == null || l.isDone() || l.isCanceled()) continue;
+                    if (output != null) {
+                        taskId = en.getKey();
+                        break;
+                    }
+                }
+                if (taskId != null) {
+                    c.put("task", taskId);
+                    Json.Arr needs = TASK_NEEDS.get(taskId);
+                    if (needs != null) c.put("needs", needs);
+                }
+                arr.add(c);
+            }
+        } catch (Throwable t) {
+            return o.put("error", "tasks-failed: " + t);
+        }
+        o.put("cpus", arr);
+        return o;
+    }
+
+    /** Cancels a job this panel submitted (in-game jobs have no API handle). */
+    public static Json.Obj cancel(Net n, String task) {
+        ICraftingLink l = LINKS.get(task);
+        if (l == null) return Json.obj().put("error", "not-panel-task");
+        try {
+            l.cancel();
+            LINKS.remove(task);
+            return Json.obj().put("ok", true);
+        } catch (Throwable t) {
+            return Json.obj().put("error", "cancel-failed");
+        }
+    }
 }
+
 
 
 

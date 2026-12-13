@@ -20,6 +20,7 @@ GTNH Dash 是一个跑在游戏进程内的网页面板，用于查看和管理 
 - [X] **机器分组与备注**：自己定义，保存在服务端
 - [X] **AE 网络**：添加网络、查看物品与流体、样板供应器扫描、按现有样板下单、合成 CPU 状态
 - [X] **图标系统**：从已安装模组实时读取贴图，支持 `config/gtnhdash-icons/` 覆盖
+- [X] **模块系统**：功能做成独立 jar 放进 `config/gtnhdash-modules/`，自动热重载
 - [X] **界面**：主题、强调色、背景图、手机布局、抽屉动画
 
 ### 安装
@@ -36,6 +37,8 @@ GTNH Dash 是一个跑在游戏进程内的网页面板，用于查看和管理 
 
 - [配置与开设指南（中文）](docs/CONFIG.zh.md)
 - [Configuration and hosting guide (English)](docs/CONFIG.en.md)
+- [模块接入指南（中文）](docs/MODULES.zh.md)
+- [Module integration guide (English)](docs/MODULES.en.md)
 
 ### 开设方式
 
@@ -46,6 +49,21 @@ GTNH Dash 是一个跑在游戏进程内的网页面板，用于查看和管理 
 - **正常服务器**：`bindAddress=0.0.0.0` + 设置密码，前面挂 Nginx/Caddy 做 HTTPS
 
 详细步骤见上面两份文档。
+
+### 模块
+
+功能可以拆成独立模块加载，不用改动本体：
+
+```
+config/gtnhdash-modules/
+└── my-module.jar        # 内含 module.json 与 DashModule 实现
+```
+
+- 放进目录就生效，改完 jar 自动热重载
+- 模块可注册 `/api/ext/<id>/...` 接口、每秒执行一次 `tick()`
+- 加载失败不影响面板本体，错误显示在设置页
+
+详细写法见上面两份模块指南。
 
 ### 性能
 

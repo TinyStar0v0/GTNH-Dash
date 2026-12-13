@@ -91,6 +91,7 @@ public class DashMod {
             .getSide()
             .isClient()) return;
         ensureState();
+        startModules();
         web = new WebServer(config, state);
         try {
             web.start();
@@ -116,6 +117,7 @@ public class DashMod {
 
     @Mod.EventHandler
     public void serverStarted(FMLServerStartedEvent event) {
+        startModules();
         if (!config.enabled || web != null) return;
         web = new WebServer(config, state);
         try {
@@ -218,4 +220,15 @@ public class DashMod {
             MinecraftForge.EVENT_BUS.register(tickHandler);
         }
     }
+
+    private static void startModules() {
+        try {
+            java.io.File dir = cpw.mods.fml.common.Loader.instance()
+                .getConfigDir();
+            com.gtnhdash.module.ModuleHost.start(dir, config.allowControl);
+        } catch (Throwable t) {
+            LOG.warn("module host not started: " + t);
+        }
+    }
 }
+

@@ -83,22 +83,13 @@ public final class MachineDetails {
                     }
                 }
             } catch (Throwable ignored) {}
-            // multiblock hatches: input/output buses, fluid and energy hatches
-        if (mte instanceof gregtech.api.metatileentity.implementations.MTEMultiBlockBase) {
-            gregtech.api.metatileentity.implementations.MTEMultiBlockBase mb =
-                (gregtech.api.metatileentity.implementations.MTEMultiBlockBase) mte;
-            com.gtnhdash.web.Json.Arr hatchList = new com.gtnhdash.web.Json.Arr();
-            addHatchGroup(hatchList, mb.mInputBusses, "\u8f93\u5165\u603b\u7ebf");
-            addHatchGroup(hatchList, mb.mOutputBusses, "\u8f93\u51fa\u603b\u7ebf");
-            addHatchGroup(hatchList, mb.mInputHatches, "\u8f93\u5165\u4ed3");
-            addHatchGroup(hatchList, mb.mOutputHatches, "\u8f93\u51fa\u4ed3");
-            addHatchGroup(hatchList, mb.mEnergyHatches, "\u80fd\u6e90\u4ed3");
-            addHatchGroup(hatchList, mb.mDynamoHatches, "\u52a8\u529b\u4ed3");
-            addHatchGroup(hatchList, mb.mMaintenanceHatches, "\u7ef4\u62a4\u4ed3");
-            addHatchGroup(hatchList, mb.mMufflerHatches, "\u6d88\u58f0\u4ed3");
-            scanHatchFields(mte, hatchList);
+            // hatches: reflect over every list/array field, then fall back to a radius scan
+            Json.Arr hatchList = new Json.Arr();
+            java.util.Set<Object> seen = java.util.Collections.newSetFromMap(
+                new java.util.IdentityHashMap<Object, Boolean>());
+            scanHatchFields(mte, hatchList, seen);
+            if (hatchList.size() == 0) proximityHatches(gt, hatchList, seen);
             o.put("hatches", hatchList);
-        }
         o.put("fluids", fluids);
         } catch (Throwable t) {
             o.put("error", String.valueOf(t.getMessage()));
@@ -175,21 +166,154 @@ public final class MachineDetails {
     }
 
     /** Every List field of the machine that holds hatches, including addon (GT++ steam) ones. */
-    private static void scanHatchFields(Object mte, com.gtnhdash.web.Json.Arr list) {
-        java.util.Set<Object> seen = java.util.Collections.newSetFromMap(
-            new java.util.IdentityHashMap<Object, Boolean>());
+    private static void scanHatchFields(Object mte, com.gtnhdash.web.Json.Arr list,
+        java.util.Set<Object> seen) {
         for (Class<?> c = mte.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
             for (java.lang.reflect.Field f : c.getDeclaredFields()) {
-                if (!java.util.List.class.isAssignableFrom(f.getType())) continue;
+                Class<?> type = f.getType();
+                boolean isList = java.util.List.class.isAssignableFrom(type);
+                boolean isArray = type.isArray();
+                if (!isList && !isArray) continue;
                 try {
                     f.setAccessible(true);
                     Object v = f.get(mte);
+                    String kind = kindOf(f.getName());
                     if (v instanceof java.util.List) {
-                        addHatchList(list, (java.util.List<?>) v, kindOf(f.getName()), seen);
+                        for (Object h : (java.util.List<?>) v) addHatchOne(list, h, kind, seen);
+                    } else if (v instanceof Object[]) {
+                        for (Object h : (Object[]) v) addHatchOne(list, h, kind, seen);
                     }
                 } catch (Throwable ignored) {}
             }
         }
+    }
+
+    /** Last resort: look for hatch tiles next to the controller (radius 8). */
+    private static void proximityHatches(gregtech.api.interfaces.tileentity.IGregTechTileEntity gt,
+        com.gtnhdash.web.Json.Arr list, java.util.Set<Object> seen) {
+        try {
+            net.minecraft.world.World w = gt.getWorld();
+            int cx = gt.getXCoord(), cy = gt.getYCoord(), cz = gt.getZCoord();
+            for (int dx = -8; dx <= 8; dx++) {
+                for (int dy = -8; dy <= 8; dy++) {
+                    for (int dz = -8; dz <= 8; dz++) {
+                        net.minecraft.tileentity.TileEntity te = w.func_147438_o(cx + dx, cy + dy, cz + dz);
+                        if (!(te instanceof gregtech.api.interfaces.tileentity.IGregTechTileEntity)) continue;
+                        gregtech.api.interfaces.tileentity.IGregTechTileEntity g =
+                            (gregtech.api.interfaces.tileentity.IGregTechTileEntity) te;
+                        gregtech.api.interfaces.metatileentity.IMetaTileEntity im;
+                        try {
+                            im = g.getMetaTileEntity();
+                        } catch (Throwable t) {
+                            continue;
+                        }
+                        if (im == null) continue;
+                        String cls = im.getClass()
+                            .getSimpleName();
+                        if (!looksLikeHatch(cls)) continue;
+                        addHatchOne(list, g, labelForClass(cls), seen);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private static boolean looksLikeHatch(String cls) {
+        String n = cls.toLowerCase();
+        return (n.contains("hatch") || n.contains("bus")) && !n.contains("multiblock");
+    }
+
+    private static void addHatchOne(com.gtnhdash.web.Json.Arr list, Object h, String kind,
+        java.util.Set<Object> seen) {
+        Object tile = h;
+        if (!(tile instanceof gregtech.api.interfaces.tileentity.IGregTechTileEntity)) {
+            if (tile instanceof gregtech.api.interfaces.metatileentity.IMetaTileEntity) {
+                try {
+                    tile = ((gregtech.api.interfaces.metatileentity.IMetaTileEntity) tile).getBaseMetaTileEntity();
+                } catch (Throwable ignored) {}
+            }
+        }
+        if (!(tile instanceof gregtech.api.interfaces.tileentity.IGregTechTileEntity)) return;
+        if (!seen.add(tile)) return;
+        gregtech.api.interfaces.tileentity.IGregTechTileEntity g =
+            (gregtech.api.interfaces.tileentity.IGregTechTileEntity) tile;
+        String label = kind;
+        if (label == null || label.isEmpty() || label.equals("\u4ed3")) {
+            String cls = "?";
+            try {
+                cls = g.getMetaTileEntity()
+                    .getClass()
+                    .getSimpleName();
+            } catch (Throwable ignored) {}
+            label = labelForClass(cls);
+        }
+        com.gtnhdash.web.Json.Obj entry = com.gtnhdash.web.Json.obj()
+            .put("kind", label)
+            .put("x", g.getXCoord())
+            .put("y", g.getYCoord())
+            .put("z", g.getZCoord())
+            .put("info", hatchInfo(h));
+        // contents: item stacks and fluid tanks
+        try {
+            com.gtnhdash.web.Json.Arr items = com.gtnhdash.web.Json.arr();
+            if (h instanceof net.minecraft.inventory.IInventory) {
+                net.minecraft.inventory.IInventory inv = (net.minecraft.inventory.IInventory) h;
+                for (int i = 0; i < inv.func_70302_i_() && items.size() < 24; i++) {
+                    net.minecraft.item.ItemStack st = inv.func_70301_a(i);
+                    if (st == null) continue;
+                    items.add(
+                        com.gtnhdash.web.Json.obj()
+                            .put("name", Lang.display(st.func_82833_r()))
+                            .put("count", st.field_77994_a)
+                            .put("slot", i));
+                }
+            }
+            entry.put("items", items);
+            com.gtnhdash.web.Json.Arr fl = com.gtnhdash.web.Json.arr();
+            if (h instanceof net.minecraftforge.fluids.IFluidHandler) {
+                net.minecraftforge.fluids.FluidTankInfo[] tanks =
+                    ((net.minecraftforge.fluids.IFluidHandler) h)
+                        .getTankInfo(net.minecraftforge.common.util.ForgeDirection.UNKNOWN);
+                if (tanks != null) {
+                    for (int i = 0; i < tanks.length && fl.size() < 8; i++) {
+                        net.minecraftforge.fluids.FluidTankInfo tk = tanks[i];
+                        if (tk == null || tk.fluid == null) continue;
+                        String fn = "?";
+                        try {
+                            fn = tk.fluid.getFluid()
+                                .getLocalizedName(tk.fluid);
+                        } catch (Throwable ignored) {}
+                        fl.add(
+                            com.gtnhdash.web.Json.obj()
+                                .put("name", Lang.display(fn))
+                                .put("amount", tk.fluid.amount)
+                                .put("capacity", tk.capacity));
+                    }
+                }
+            }
+            entry.put("fluids", fl);
+        } catch (Throwable ignored) {}
+        list.add(entry);
+    }
+
+    /** Chinese label from the hatch class name (covers GT, GT++, GTNL, TST, GTSR, addons). */
+    private static String labelForClass(String cls) {
+        String n = cls == null ? "" : cls.toLowerCase();
+        String base;
+        if (n.contains("inputbus") || (n.contains("input") && n.contains("bus"))) base = "\u8f93\u5165\u603b\u7ebf";
+        else if (n.contains("outputbus") || (n.contains("output") && n.contains("bus"))) base = "\u8f93\u51fa\u603b\u7ebf";
+        else if (n.contains("input")) base = "\u8f93\u5165\u4ed3";
+        else if (n.contains("output")) base = "\u8f93\u51fa\u4ed3";
+        else if (n.contains("energy")) base = "\u80fd\u6e90\u4ed3";
+        else if (n.contains("dynamo")) base = "\u52a8\u529b\u4ed3";
+        else if (n.contains("maint")) base = "\u7ef4\u62a4\u4ed3";
+        else if (n.contains("muffler")) base = "\u6d88\u58f0\u4ed3";
+        else base = "\u4ed3";
+        if (n.contains("steam")) base = base + "\uff08\u84b8\u6c7d\uff09";
+        else if (n.contains("dual")) base = base + "\uff08\u53cc\u8f93\u5165\uff09";
+        else if (n.contains("wooden")) base = base + "\uff08\u6728\u5236\uff09";
+        else if (n.contains("me")) base = base + "\uff08ME\uff09";
+        return base;
     }
 
     private static String kindOf(String field) {

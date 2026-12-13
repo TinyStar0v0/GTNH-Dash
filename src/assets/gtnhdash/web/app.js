@@ -1114,12 +1114,49 @@ function renderInventory(view) {
 
 /* ------------------------------------------------------------------ settings */
 
+function modulesCard() {
+  return `<div class="card" id="modules-card">
+    <h2>模块</h2>
+    <div class="dim small" id="modules-folder">读取中…</div>
+    <div id="modules-list" style="margin-top:10px"></div>
+    <button class="btn sm" id="modules-reload" style="margin-top:10px">重新加载全部</button>
+  </div>`;
+}
+
+function loadModules() {
+  const list = document.getElementById('modules-list');
+  if (!list) return;
+  api('/api/modules').then((d) => {
+    const folder = document.getElementById('modules-folder');
+    if (folder) folder.textContent = d.folder ? '目录：' + d.folder : '';
+    const mods = d.modules || [];
+    list.innerHTML = mods.length
+      ? `<div class="table-wrap"><table><thead><tr><th>模块</th><th>文件</th><th>状态</th><th></th></tr></thead><tbody>${mods
+          .map(
+            (m) => `<tr>
+              <td>${esc(m.name || m.id || m.jar)}</td>
+              <td class="dim small">${esc(m.jar)}</td>
+              <td>${m.ok ? esc(m.status || '已加载') : '<span class="chip bad">' + esc(m.error || '加载失败') + '</span>'}</td>
+              <td><button class="btn sm" data-mod-reload="${esc(m.jar)}">重载</button></td>
+            </tr>`,
+          )
+          .join('')}</tbody></table></div>`
+      : '<div class="dim small">还没有模块。把 jar 放进上面那个目录即可。</div>';
+    $$('#modules-list [data-mod-reload]').forEach((b) =>
+      b.addEventListener('click', () => {
+        api('/api/modules/reload?jar=' + encodeURIComponent(b.dataset.modReload), { method: 'POST' }).then(loadModules);
+      }),
+    );
+  });
+}
+
 function renderSettings(view) {
   const s = S.session || {};
   const viaText = { ip: '受信任 IP（免登录）', cookie: '浏览器 Cookie 会话', token: '令牌', password: '密码登录', none: '未登录' };
   view.innerHTML = `
     <div class="grid c2">
       ${uiCard(s)}
+      ${modulesCard()}
       <div class="card">
         <h2>登录与连接</h2>
         <dl class="kv">
@@ -1222,6 +1259,7 @@ function renderSettings(view) {
     toast('已退出登录');
     renderPage();
   });
+  loadModules();
 }
 
 /* ------------------------------------------------------------------ boot */
@@ -2056,10 +2094,18 @@ async function addHatchSection() {
     box.innerHTML =
       `<h3>\u4ed3\u5ba4\uff08${list.length}\uff09</h3><div class="drawer-items">` +
       list
-        .map(
-          (h) =>
-            `<div class="drawer-item"><b>${esc(h.kind)}</b><span class="dim small">${h.x}, ${h.y}, ${h.z}${h.info ? " \u00b7 " + esc(h.info) : ""}</span></div>`,
-        )
+        .map((h) => {
+          const items = (h.items || []).map((it) => `${esc(it.name)} x${it.count}`).join('\u3001');
+          const fluids = (h.fluids || [])
+            .map((f) => `${esc(f.name)} ${fmtShort(f.amount)}/${fmtShort(f.capacity)}L`)
+            .join('\u3001');
+          const detail = [items, fluids].filter(Boolean).join(' \u00b7 ');
+          return `<div class="drawer-item"><b>${esc(h.kind)}</b><span class="dim small">${h.x}, ${h.y}, ${
+            h.z
+          }${h.info ? " \u00b7 " + esc(h.info) : ""}</span>${
+            detail ? `<div class="dim small" style="margin-top:2px">${detail}</div>` : ''
+          }</div>`;
+        })
         .join('') +
       '</div>';
     content.appendChild(box);
@@ -2092,6 +2138,7 @@ function aeNetCard(n) {
     </div>
     <div class="ae-actions">
       <button class="btn sm" data-ae-items="${esc(n.id)}">查看物品</button>
+      <button class="btn sm" data-ae-tasks="${esc(n.id)}">合成任务</button>
       <button class="btn sm" data-ae-patterns="${esc(n.id)}">样板 / 下单</button>
       <button class="btn sm" data-ae-detail="${esc(n.id)}">网络详情</button>
       <button class="btn sm danger" data-ae-del="${esc(n.id)}">移除</button>
@@ -2118,6 +2165,9 @@ function renderAe(view) {
       $('#ae-note').textContent = nets.length + ' 个网络';
       $$('#ae-list [data-ae-items]').forEach((b) =>
         b.addEventListener('click', () => openAeItems(b.dataset.aeItems)),
+      );
+      $$('#ae-list [data-ae-tasks]').forEach((b) =>
+        b.addEventListener('click', () => openAeTasks(b.dataset.aeTasks)),
       );
       $$('#ae-list [data-ae-patterns]').forEach((b) =>
         b.addEventListener('click', () => openAePatterns(b.dataset.aePatterns)),
@@ -2470,3 +2520,75 @@ function openAePatterns(id) {
   scan(false);
 }
 
+function openAeTasks(id) {
+  const wrap = document.createElement('div');
+  wrap.className = 'drawer open';
+  wrap.innerHTML = `<div class="drawer-mask"></div><aside class="drawer-body">
+      <div class="drawer-head"><b>合成任务</b><button class="btn sm" id="tk-close">关闭</button></div>
+      <div class="drawer-content">
+        <div class="dim small" id="tk-note">每 2 秒刷新一次</div>
+        <div id="tk-list" style="margin-top:8px"></div>
+      </div></aside>`;
+  document.body.appendChild(wrap);
+  const close = () => { clearInterval(timer); wrap.remove(); };
+  wrap.querySelector('.drawer-mask').addEventListener('click', close);
+  wrap.querySelector('#tk-close').addEventListener('click', close);
+  let timer = null;
+  function render(cpus) {
+    wrap.querySelector('#tk-list').innerHTML = cpus.length
+      ? cpus
+          .map((c) => {
+            const pct = c.percent || 0;
+            return `<div class="card" style="margin-bottom:10px;padding:12px">
+              <div style="display:flex;justify-content:space-between;align-items:baseline">
+                <b>${esc(c.name || 'CPU')}</b>
+                <span class="dim small">${c.busy ? '运行中' : '空闲'} · ${c.co || 0} 协处理 · ${fmtShort(
+                  c.storage || 0,
+                )} 字节</span>
+              </div>
+              ${
+                c.output
+                  ? `<div style="margin-top:6px">正在合成 <b>${esc(c.output)}</b></div>
+                     <div class="progress ${c.busy ? 'run' : 'stop'}" style="margin-top:8px"><i style="width:${pct}%"></i></div>
+                     <div class="dim small" style="margin-top:4px">${pct}% · 已完成 ${fmtInt(
+                       c.done || 0,
+                     )} / ${fmtInt(c.start || 0)} · 剩余 ${fmtInt(c.remaining || 0)}</div>
+                     ${
+                       (c.needs || []).length
+                         ? `<div class="dim small" style="margin-top:8px">需要的原料：${(c.needs || [])
+                             .map((n) => `${esc(n.name)} x${fmtInt(n.count)}`)
+                             .join('、')}</div>`
+                         : ''
+                     }
+                     ${
+                       c.task
+                         ? `<button class="btn sm danger" data-tk-cancel="${esc(c.task)}" style="margin-top:8px">取消任务</button>`
+                         : '<div class="dim small" style="margin-top:6px">该任务由游戏内发起，面板只能观察</div>'
+                     }`
+                  : '<div class="dim small" style="margin-top:6px">空闲</div>'
+              }
+            </div>`;
+          })
+          .join('')
+      : '<div class="dim small">没有合成 CPU</div>';
+    $$('#tk-list [data-tk-cancel]').forEach((b) =>
+      b.addEventListener('click', () => {
+        if (!confirm('取消这个合成任务？')) return;
+        api(`/api/ae/cancel?id=${encodeURIComponent(id)}&task=${encodeURIComponent(b.dataset.tkCancel)}`, {
+          method: 'POST',
+        }).then(() => load());
+      }),
+    );
+  }
+  function load() {
+    api(`/api/ae/tasks?id=${encodeURIComponent(id)}`).then((d) => {
+      if (d.error) {
+        wrap.querySelector('#tk-list').innerHTML = `<div class="dim small">读取失败：${esc(d.error)}</div>`;
+        return;
+      }
+      render(d.cpus || []);
+    });
+  }
+  load();
+  timer = setInterval(load, 2000);
+}

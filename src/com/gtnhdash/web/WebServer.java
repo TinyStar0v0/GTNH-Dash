@@ -1377,6 +1377,47 @@ public final class WebServer {
             sendJson(ex, Json.bytes(r));
             return;
         }
+        if ("/api/ae/tasks".equals(path) || "/api/ae/cancel".equals(path)) {
+            final String id = stringParam(ex, "id");
+            final String task = stringParam(ex, "task");
+            final boolean cancel = "/api/ae/cancel".equals(path);
+            Json.Obj r = state.call(new java.util.concurrent.Callable<Json.Obj>() {
+
+                @Override
+                public Json.Obj call() {
+                    com.gtnhdash.data.AeService.Net n = com.gtnhdash.data.AeService.byId(id);
+                    if (n == null) return Json.obj().put("error", "unknown-network");
+                    try {
+                        return cancel ? com.gtnhdash.data.AeService.cancel(n, task)
+                            : com.gtnhdash.data.AeService.tasks(n);
+                    } catch (Throwable t) {
+                        return Json.obj().put("error", String.valueOf(t));
+                    }
+                }
+            }, 20000L);
+            if (r == null) r = Json.obj().put("error", "server-busy");
+            sendJson(ex, Json.bytes(r));
+            return;
+        }
+        if ("/api/modules".equals(path) || "/api/modules/reload".equals(path)) {
+            boolean reload = "/api/modules/reload".equals(path);
+            if (reload && !cfg.allowControl) {
+                sendJson(ex, Json.bytes(Json.obj().put("error", "control-disabled")));
+                return;
+            }
+            if (reload) com.gtnhdash.module.ModuleHost.reload(stringParam(ex, "jar"));
+            else com.gtnhdash.module.ModuleHost.sweep(true);
+            Json.Obj r = com.gtnhdash.module.ModuleHost.list();
+            sendJson(ex, Json.bytes(r));
+            return;
+        }
+        if (path.startsWith("/api/ext/")) {
+            String body = com.gtnhdash.module.ModuleHost.handle(ex.getRequestMethod(), path, ex.getRequestURI().getQuery());
+            if (body != null) {
+                sendJson(ex, body.getBytes("UTF-8"));
+                return;
+            }
+        }
         if ("/api/ae/items".equals(path)) {
             final String id = stringParam(ex, "id");
             final String q = stringParam(ex, "q");
