@@ -122,10 +122,10 @@ config/gtnhdash-modules/
 
 ### 致谢
 
-- **GTNH 团队**：GT5 Unofficial、GT++
-- **Nxer**：Twist Space Technology
-- **MOKATZE**：GT Steam Reborn
-- **GTNotLeisure 团队**：GT Not Leisure
-- **reobf**：Programmable Hatches
+- **GTNH 团队**：GT5 Unofficial、GT++贴图
+- **Nxer**：Twist Space Technology贴图
+- **MOKATZE**：GT Steam Reborn贴图
+- **GTNotLeisure 团队**：GT Not Leisure贴图,https://github.com/GTNotLeisure/GT-Not-Leisure%EF%BC%9B
+- **reobf**：Programmable Hatches贴图
 - **UniMixins**：Mixin 加载支持
 - GTNH 中文 wiki 与社区：机器图标参考
